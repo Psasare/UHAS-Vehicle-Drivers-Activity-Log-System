@@ -68,9 +68,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (departmentId && !isUuid(departmentId)) {
     return NextResponse.json({ error: "Invalid department_id." }, { status: 400 });
   }
-  if (id === actor.id && (isDisabled === true || (role && role !== actor.role))) {
+  if (id === actor.id && isDisabled === true) {
     return NextResponse.json(
-      { error: "You cannot disable or change the role of your own active admin account." },
+      { error: "You cannot disable your own active admin account." },
       { status: 400 }
     );
   }
@@ -106,11 +106,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (!existing.rows[0]) return { kind: "not_found" as const };
 
       const target = existing.rows[0];
+      if (role && role !== target.role) {
+        return { kind: "role_locked" as const };
+      }
       if (actor.role !== "it_admin" && id !== actor.id) {
         if (target.role === "it_admin" || target.role === "fleet_officer") {
-          return { kind: "forbidden" as const };
-        }
-        if (role && (role === "it_admin" || role === "fleet_officer")) {
           return { kind: "forbidden" as const };
         }
       }
@@ -119,7 +119,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       const nextPhone = has("phone_number") ? phoneNumber : target.phone_number;
       const nextStaffId = has("staff_id") ? staffId : target.staff_id;
       const nextGender = has("gender") ? gender : target.gender;
-      const nextRole = role ?? target.role;
+      const nextRole = target.role;
       const nextDepartmentId = has("department_id") ? departmentId : target.department_id;
       if (nextRole === "driver") {
         if (!nextDepartmentId) {
@@ -220,6 +220,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
     if (updated.kind === "not_found") {
       return NextResponse.json({ error: "User account not found." }, { status: 404 });
+    }
+    if (updated.kind === "role_locked") {
+      return NextResponse.json(
+        { error: "Account roles cannot be changed after creation." },
+        { status: 400 }
+      );
     }
     if (updated.kind === "forbidden") {
       return NextResponse.json(

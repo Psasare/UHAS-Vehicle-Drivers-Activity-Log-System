@@ -13,6 +13,22 @@ export const dynamic = "force-dynamic";
 
 const ORG_TYPES = new Set(["unit", "department", "directorate", "institute"]);
 
+interface NormalizedOrgItem {
+  name: string;
+  org_type: string;
+  code: string | null;
+}
+
+function normalizeItem(raw: unknown): NormalizedOrgItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const name = nonEmptyString(obj.name);
+  const orgType = nonEmptyString(obj.org_type);
+  const code = optionalString(obj.code)?.toUpperCase() ?? null;
+  if (!name || !orgType || !ORG_TYPES.has(orgType)) return null;
+  return { name, org_type: orgType, code };
+}
+
 export async function GET() {
   const authResult = await requireAuthUser();
   if (!authResult.ok) return authResult.response;
@@ -32,11 +48,81 @@ export async function POST(request: Request) {
   if (!authResult.ok) return authResult.response;
 
   const body = await request.json().catch(() => null);
-  const name = nonEmptyString(body?.name);
-  const orgType = nonEmptyString(body?.org_type);
-  const code = optionalString(body?.code)?.toUpperCase() ?? null;
+  const isBatch = Array.isArray(body?.items);
 
-  if (!name || !orgType || !ORG_TYPES.has(orgType)) {
+  if (isBatch) {
+    const rawItems = body.items as unknown[];
+    if (rawItems.length === 0 || rawItems.length > 100) {
+      return NextResponse.json(
+        { error: "Provide between 1 and 100 units, departments, directorates, or institutes." },
+        { status: 400 }
+      );
+    }
+
+    const items: NormalizedOrgItem[] = [];
+    const seenCodes = new Set<string>();
+    for (let i = 0; i < rawItems.length; i++) {
+      const normalized = normalizeItem(rawItems[i]);
+      if (!normalized) {
+        return NextResponse.json(
+          { error: `Item #${i + 1} is missing a valid name or org_type (unit, department, directorate, institute).` },
+          { status: 400 }
+        );
+      }
+      if (normalized.code) {
+        if (seenCodes.has(normalized.code)) {
+          return NextResponse.json(
+            { error: `Duplicate code "${normalized.code}" found in your list.` },
+            { status: 400 }
+          );
+        }
+        seenCodes.add(normalized.code);
+      }
+      items.push(normalized);
+    }
+
+    try {
+      const createdList = await withTransaction(async (client) => {
+        const inserted = [];
+        for (const item of items) {
+          const { rows } = await client.query(
+            `INSERT INTO public.departments (name, org_type, code)
+             VALUES ($1, $2, $3)
+             RETURNING id, name, org_type, code, created_at, updated_at`,
+            [item.name, item.org_type, item.code]
+          );
+          const dept = rows[0];
+          await recordAuditLog(
+            {
+              actorId: authResult.user.id,
+              actorRole: authResult.user.role,
+              action: "CREATE",
+              entityType: "department",
+              entityId: dept.id,
+              afterData: dept,
+              request,
+            },
+            client
+          );
+          inserted.push(dept);
+        }
+        return inserted;
+      });
+
+      return NextResponse.json({ departments: createdList, count: createdList.length }, { status: 201 });
+    } catch (err) {
+      if (isPgUniqueViolation(err)) {
+        return NextResponse.json(
+          { error: "One of the codes you entered already exists in the system." },
+          { status: 409 }
+        );
+      }
+      throw err;
+    }
+  }
+
+  const single = normalizeItem(body);
+  if (!single) {
     return NextResponse.json(
       { error: "name and valid org_type (unit, department, directorate, institute) are required." },
       { status: 400 }
@@ -49,7 +135,7 @@ export async function POST(request: Request) {
         `INSERT INTO public.departments (name, org_type, code)
          VALUES ($1, $2, $3)
          RETURNING id, name, org_type, code, created_at, updated_at`,
-        [name, orgType, code]
+        [single.name, single.org_type, single.code]
       );
       const dept = rows[0];
       await recordAuditLog(

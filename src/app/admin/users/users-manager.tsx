@@ -223,22 +223,6 @@ export function UsersManager({
     await refreshUsers();
   }
 
-  async function handleRoleChange(user: AdminUserItem, nextRole: UserRole) {
-    setError(null);
-    setNotice(null);
-    const res = await fetch(`/api/v1/users/${user.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role: nextRole }),
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      setError(data.error || "Could not update user role.");
-      return;
-    }
-    await refreshUsers();
-  }
-
   const filteredUsers = users.filter((u) => {
     if (roleFilter === "admins") return u.role === "it_admin" || u.role === "fleet_officer";
     if (roleFilter === "drivers") return u.role === "driver";
@@ -385,7 +369,7 @@ export function UsersManager({
                   <strong>Unit, department, or institute required first.</strong> Create at least one UHAS unit,
                   department, directorate, or institute before assigning a driver.
                 </div>
-                <Link className="btn" href="/admin/departments" style={{ whiteSpace: "nowrap" }}>
+                <Link className="btn" href="/admin/departments/new" style={{ whiteSpace: "nowrap" }}>
                   Create unit / department
                 </Link>
               </div>
@@ -595,22 +579,7 @@ export function UsersManager({
                       </div>
                     </td>
                     <td>
-                      {canModifyTarget ? (
-                        <select
-                          aria-label={`Role for ${u.full_name}`}
-                          value={u.role}
-                          style={{ padding: "5px 8px", fontSize: "0.82rem", width: "auto" }}
-                          onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
-                        >
-                          {assignableRoles.map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_LABELS[r]}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <span className="badge">{ROLE_LABELS[u.role]}</span>
-                      )}
+                      <span className="badge">{ROLE_LABELS[u.role]}</span>
                     </td>
                     <td>{u.department_name || <span className="muted">-</span>}</td>
                     <td>

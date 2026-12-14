@@ -286,7 +286,7 @@ export function DriversManager({
                     <strong>Unit, department, or institute required first.</strong> Create at least one UHAS unit,
                     department, directorate, or institute before registering a driver.
                   </div>
-                  <Link className="btn" href="/admin/departments" style={{ whiteSpace: "nowrap" }}>
+                  <Link className="btn" href="/admin/departments/new" style={{ whiteSpace: "nowrap" }}>
                     Create unit / department
                   </Link>
                 </div>
