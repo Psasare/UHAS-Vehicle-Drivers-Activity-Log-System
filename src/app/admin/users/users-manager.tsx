@@ -294,9 +294,18 @@ export function UsersManager({
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="eu-dept">Department / Unit</label>
-                <select id="eu-dept" value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
-                  <option value="">Unassigned</option>
+                <label htmlFor="eu-dept">
+                  Unit / Department / Institute {editingUser.role === "driver" ? "(required)" : ""}
+                </label>
+                <select
+                  id="eu-dept"
+                  required={editingUser.role === "driver"}
+                  value={editDeptId}
+                  onChange={(e) => setEditDeptId(e.target.value)}
+                >
+                  <option value="">
+                    {editingUser.role === "driver" ? "Select a unit, department, or institute..." : "Unassigned"}
+                  </option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name} ({d.org_type})
@@ -369,6 +378,20 @@ export function UsersManager({
         </div>
 
         <form onSubmit={handleCreateUser}>
+          {role === "driver" && departments.length === 0 && (
+            <div className="alert-banner" style={{ marginBottom: 16 }}>
+              <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <strong>Unit, department, or institute required first.</strong> Create at least one UHAS unit,
+                  department, directorate, or institute before assigning a driver.
+                </div>
+                <Link className="btn" href="/admin/departments" style={{ whiteSpace: "nowrap" }}>
+                  Create unit / department
+                </Link>
+              </div>
+            </div>
+          )}
+
           <div className="form-grid">
             <div className="field">
               <label htmlFor="u-name">Full Name</label>
@@ -414,9 +437,18 @@ export function UsersManager({
               </select>
             </div>
             <div className="field">
-              <label htmlFor="u-dept">Department / Unit (optional)</label>
-              <select id="u-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                <option value="">Unassigned</option>
+              <label htmlFor="u-dept">
+                Unit / Department / Institute {role === "driver" ? "(required for drivers)" : "(optional)"}
+              </label>
+              <select
+                id="u-dept"
+                required={role === "driver"}
+                value={departmentId}
+                onChange={(e) => setDepartmentId(e.target.value)}
+              >
+                <option value="">
+                  {role === "driver" ? "Select a unit, department, or institute..." : "Unassigned"}
+                </option>
                 {departments.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name} ({d.org_type})
@@ -493,7 +525,11 @@ export function UsersManager({
             </div>
           )}
 
-          <button className="btn" type="submit" disabled={saving}>
+          <button
+            className="btn"
+            type="submit"
+            disabled={saving || (role === "driver" && departments.length === 0)}
+          >
             {saving ? "Creating account..." : "Assign account"}
           </button>
         </form>

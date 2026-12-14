@@ -121,6 +121,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       const nextGender = has("gender") ? gender : target.gender;
       const nextRole = role ?? target.role;
       const nextDepartmentId = has("department_id") ? departmentId : target.department_id;
+      if (nextRole === "driver") {
+        if (!nextDepartmentId) {
+          return { kind: "missing_department" as const };
+        }
+        const deptCheck = await client.query<{ id: string }>(
+          `SELECT id FROM public.departments WHERE id = $1 AND archived_at IS NULL LIMIT 1`,
+          [nextDepartmentId]
+        );
+        if (!deptCheck.rows[0]) {
+          return { kind: "missing_department" as const };
+        }
+      }
       const nextDisabled = isDisabled ?? target.is_disabled;
       const nextStatus = accountStatus ?? (nextDisabled ? "suspended" : "active");
 
@@ -213,6 +225,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       return NextResponse.json(
         { error: "Only an IT Admin can modify admin or fleet officer accounts." },
         { status: 403 }
+      );
+    }
+    if (updated.kind === "missing_department") {
+      return NextResponse.json(
+        { error: "A driver must be assigned to an active UHAS unit, department, directorate, or institute." },
+        { status: 400 }
       );
     }
 

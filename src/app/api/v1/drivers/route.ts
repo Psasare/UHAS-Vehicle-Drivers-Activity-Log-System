@@ -90,13 +90,25 @@ export async function POST(request: Request) {
     !licenseExpiryDate ||
     (gender && !GENDERS.has(gender)) ||
     !ACCOUNT_STATUSES.has(accountStatus) ||
-    (departmentId && !isUuid(departmentId))
+    !departmentId ||
+    !isUuid(departmentId)
   ) {
     return NextResponse.json(
       {
         error:
-          "full_name, phone_number, license_number, license_class, and license_expiry_date (YYYY-MM-DD) are required.",
+          "full_name, phone_number, an active unit/department/institute (department_id), license_number, license_class, and license_expiry_date (YYYY-MM-DD) are required.",
       },
+      { status: 400 }
+    );
+  }
+
+  const deptCheck = await query<{ id: string }>(
+    `SELECT id FROM public.departments WHERE id = $1 AND archived_at IS NULL LIMIT 1`,
+    [departmentId]
+  );
+  if (!deptCheck.rows[0]) {
+    return NextResponse.json(
+      { error: "Create and select an active UHAS unit, department, directorate, or institute before assigning a driver." },
       { status: 400 }
     );
   }

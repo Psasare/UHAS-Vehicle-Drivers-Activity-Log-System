@@ -87,6 +87,16 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       const nextStaffId = has("staff_id") ? staffId : before.staff_id;
       const nextGender = has("gender") ? gender : before.gender;
       const nextDepartmentId = has("department_id") ? departmentId : before.department_id;
+      if (!nextDepartmentId) {
+        return { kind: "missing_department" as const };
+      }
+      const deptCheck = await client.query<{ id: string }>(
+        `SELECT id FROM public.departments WHERE id = $1 AND archived_at IS NULL LIMIT 1`,
+        [nextDepartmentId]
+      );
+      if (!deptCheck.rows[0]) {
+        return { kind: "missing_department" as const };
+      }
       const nextStatus = accountStatus ?? before.account_status;
       const nextDisabled = isDisabled ?? (accountStatus === "suspended" ? true : accountStatus === "active" ? false : before.is_disabled);
 
@@ -166,18 +176,24 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         },
         client
       );
-      return afterData;
+      return { kind: "ok" as const, driver: afterData };
     });
 
     if (!updated) {
       return NextResponse.json({ error: "Driver not found." }, { status: 404 });
+    }
+    if (updated.kind === "missing_department") {
+      return NextResponse.json(
+        { error: "A driver must be assigned to an active UHAS unit, department, directorate, or institute." },
+        { status: 400 }
+      );
     }
 
     if (authUserToRevoke) {
       await revokeNeonAuthSessions(authUserToRevoke);
     }
 
-    return NextResponse.json({ driver: updated });
+    return NextResponse.json({ driver: updated.driver });
   } catch (err) {
     if (isPgUniqueViolation(err)) {
       return NextResponse.json(

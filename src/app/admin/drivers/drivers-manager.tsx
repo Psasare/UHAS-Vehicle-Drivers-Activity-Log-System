@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export interface DriverItem {
@@ -220,9 +221,9 @@ export function DriversManager({
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="ed-dept">Department / Unit</label>
-                <select id="ed-dept" value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
-                  <option value="">Unassigned</option>
+                <label htmlFor="ed-dept">Unit / Department / Institute (required)</label>
+                <select id="ed-dept" required value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
+                  <option value="">Select a unit, department, or institute...</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
@@ -278,6 +279,19 @@ export function DriversManager({
             <span className="badge">Add</span>
           </summary>
           <div className="disclosure-body">
+            {departments.length === 0 && (
+              <div className="alert-banner" style={{ marginBottom: 16 }}>
+                <div className="row" style={{ justifyContent: "space-between", gap: 12 }}>
+                  <div>
+                    <strong>Unit, department, or institute required first.</strong> Create at least one UHAS unit,
+                    department, directorate, or institute before registering a driver.
+                  </div>
+                  <Link className="btn" href="/admin/departments" style={{ whiteSpace: "nowrap" }}>
+                    Create unit / department
+                  </Link>
+                </div>
+              </div>
+            )}
             <form onSubmit={handleCreate}>
               <div className="form-grid">
                 <div className="field">
@@ -313,9 +327,14 @@ export function DriversManager({
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="d-dept">Department / Unit</label>
-                  <select id="d-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                    <option value="">Unassigned</option>
+                  <label htmlFor="d-dept">Unit / Department / Institute (required)</label>
+                  <select
+                    id="d-dept"
+                    required
+                    value={departmentId}
+                    onChange={(e) => setDepartmentId(e.target.value)}
+                  >
+                    <option value="">Select a unit, department, or institute...</option>
                     {departments.map((d) => (
                       <option key={d.id} value={d.id}>
                         {d.name}
@@ -348,7 +367,7 @@ export function DriversManager({
                 </div>
               </div>
               {error && !editingDriver && <p className="error">{error}</p>}
-              <button className="btn" type="submit" disabled={saving}>
+              <button className="btn" type="submit" disabled={saving || departments.length === 0}>
                 {saving ? "Saving..." : "Save driver"}
               </button>
             </form>

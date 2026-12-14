@@ -109,6 +109,24 @@ export async function POST(request: Request) {
   if (departmentId && !isUuid(departmentId)) {
     return NextResponse.json({ error: "Invalid department_id." }, { status: 400 });
   }
+  if (role === "driver" && !departmentId) {
+    return NextResponse.json(
+      { error: "Create and select a UHAS unit, department, directorate, or institute before assigning a driver." },
+      { status: 400 }
+    );
+  }
+  if (departmentId) {
+    const deptCheck = await query<{ id: string }>(
+      `SELECT id FROM public.departments WHERE id = $1 AND archived_at IS NULL LIMIT 1`,
+      [departmentId]
+    );
+    if (!deptCheck.rows[0]) {
+      return NextResponse.json(
+        { error: "Selected unit, department, directorate, or institute does not exist or is archived." },
+        { status: 400 }
+      );
+    }
+  }
 
   // Check if an active user with this email already exists before calling Neon Auth
   const existingUser = await query<{ id: string }>(
