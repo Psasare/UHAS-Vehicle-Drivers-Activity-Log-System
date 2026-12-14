@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { isUuid } from "@/lib/validation";
 
 export interface AuditLogRecord {
   id: string;
@@ -16,15 +17,21 @@ export interface AuditLogRecord {
   occurred_at: string;
 }
 
+export type AuditCategoryFilter = "security" | "reviews" | "changes" | "operations";
+
 export interface AuditQueryFilters {
   q?: string | null;
   action?: string | null;
   entityType?: string | null;
   role?: string | null;
+  actorId?: string | null;
+  entityId?: string | null;
+  category?: AuditCategoryFilter | null;
   from?: string | null;
   to?: string | null;
   page?: number;
   limit?: number;
+  maxLimit?: number;
 }
 
 export interface AuditSummaryMetrics {
@@ -47,12 +54,72 @@ export interface AuditQueryResult {
   };
 }
 
+export const SECURITY_ACTIONS = [
+  "AUTH_SIGN_IN",
+  "AUTH_SIGN_IN_FAILED",
+  "AUTH_SIGN_OUT",
+  "AUTH_SIGN_UP_BLOCKED",
+  "PASSWORD_CHANGE",
+  "PASSWORD_RESET_REQUEST",
+  "PASSWORD_RESET",
+  "USER_PROVISION",
+  "LOCK_USER",
+  "UNLOCK_USER",
+  "PROFILE_UPDATE",
+  "AUDIT_LOG_EXPORT",
+  "REPORT_EXPORT",
+] as const;
+
+export const REVIEW_ACTIONS = [
+  "FUEL_APPROVED",
+  "FUEL_REJECTED",
+  "FUEL_NEEDS_CORRECTION",
+  "FUEL_RESUBMIT",
+  "MAINTENANCE_APPROVED",
+  "MAINTENANCE_REJECTED",
+  "MAINTENANCE_NEEDS_CORRECTION",
+  "ANOMALY_ACKNOWLEDGED",
+  "ANOMALY_RESOLVED",
+  "ANOMALY_DISMISSED",
+  "ANOMALY_EXPLAIN",
+] as const;
+
+export const CHANGE_ACTIONS = [
+  "CREATE",
+  "UPDATE",
+  "ARCHIVE",
+  "USER_PROVISION",
+  "LOCK_USER",
+  "UNLOCK_USER",
+  "PROFILE_UPDATE",
+] as const;
+
+export const OPERATIONS_ACTIONS = [
+  "SHIFT_CHECK_IN",
+  "SHIFT_CHECK_OUT",
+  "SHIFT_FLAG_UNCLOSED",
+  "TRIP_START",
+  "TRIP_END",
+  "FUEL_CREATE",
+  "MAINTENANCE_CREATE",
+  "ISSUE_CREATE",
+  "MEDIA_UPLOAD",
+  "ALERT_READ",
+  "JOB_DAILY_ALERTS",
+  "JOB_RETENTION_CLEANUP",
+] as const;
+
 function isValidDateStr(value: string | null | undefined): value is string {
   return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
 }
 
+export function isAuditCategory(value: string | null | undefined): value is AuditCategoryFilter {
+  return value === "security" || value === "reviews" || value === "changes" || value === "operations";
+}
+
 export async function queryAuditLogs(filters: AuditQueryFilters = {}): Promise<AuditQueryResult> {
-  const limit = Math.min(Math.max(Math.trunc(filters.limit ?? 50), 1), 200);
+  const maxAllowed = Math.min(Math.max(Math.trunc(filters.maxLimit ?? 200), 1), 5000);
+  const limit = Math.min(Math.max(Math.trunc(filters.limit ?? 50), 1), maxAllowed);
   const page = Math.max(Math.trunc(filters.page ?? 1), 1);
   const offset = (page - 1) * limit;
 
@@ -70,6 +137,7 @@ export async function queryAuditLogs(filters: AuditQueryFilters = {}): Promise<A
         OR a.entity_type ILIKE $${idx}
         OR COALESCE(a.entity_id::text, '') ILIKE $${idx}
         OR COALESCE(a.ip_address::text, '') ILIKE $${idx}
+        OR COALESCE(a.user_agent, '') ILIKE $${idx}
         OR COALESCE(a.after_data::text, '') ILIKE $${idx}
         OR COALESCE(a.before_data::text, '') ILIKE $${idx})`
     );
@@ -86,8 +154,36 @@ export async function queryAuditLogs(filters: AuditQueryFilters = {}): Promise<A
   }
 
   if (filters.role?.trim()) {
-    params.push(filters.role.trim());
-    clauses.push(`a.actor_role = $${params.length}`);
+    const roleVal = filters.role.trim();
+    if (roleVal === "anonymous") {
+      clauses.push(`a.actor_id IS NULL AND (a.actor_role IS NULL OR a.actor_role = 'anonymous')`);
+    } else {
+      params.push(roleVal);
+      clauses.push(`a.actor_role = $${params.length}`);
+    }
+  }
+
+  if (filters.actorId && isUuid(filters.actorId.trim())) {
+    params.push(filters.actorId.trim());
+    clauses.push(`a.actor_id = $${params.length}`);
+  }
+
+  if (filters.entityId && isUuid(filters.entityId.trim())) {
+    params.push(filters.entityId.trim());
+    clauses.push(`a.entity_id = $${params.length}`);
+  }
+
+  if (isAuditCategory(filters.category)) {
+    const list =
+      filters.category === "security"
+        ? SECURITY_ACTIONS
+        : filters.category === "reviews"
+          ? REVIEW_ACTIONS
+          : filters.category === "changes"
+            ? CHANGE_ACTIONS
+            : OPERATIONS_ACTIONS;
+    params.push([...list]);
+    clauses.push(`a.action = ANY($${params.length}::text[])`);
   }
 
   if (isValidDateStr(filters.from)) {
@@ -136,9 +232,10 @@ export async function queryAuditLogs(filters: AuditQueryFilters = {}): Promise<A
       `SELECT
          COUNT(*)::int AS total_events,
          COUNT(*) FILTER (WHERE occurred_at >= NOW() - INTERVAL '24 hours')::int AS last_24h,
-         COUNT(*) FILTER (WHERE action IN ('USER_PROVISION', 'LOCK_USER', 'PROFILE_UPDATE', 'ARCHIVE'))::int AS security_events,
-         COUNT(*) FILTER (WHERE action IN ('APPROVE', 'REJECT', 'NEEDS_CORRECTION', 'RESOLVE', 'FUEL_REVIEW', 'MAINTENANCE_REVIEW'))::int AS reviews_count
-       FROM public.audit_logs`
+         COUNT(*) FILTER (WHERE action = ANY($1::text[]))::int AS security_events,
+         COUNT(*) FILTER (WHERE action = ANY($2::text[]))::int AS reviews_count
+       FROM public.audit_logs`,
+      [[...SECURITY_ACTIONS], [...REVIEW_ACTIONS]]
     ),
     query<{ action: string }>(`SELECT DISTINCT action FROM public.audit_logs ORDER BY action ASC`),
     query<{ entity_type: string }>(`SELECT DISTINCT entity_type FROM public.audit_logs ORDER BY entity_type ASC`),
@@ -185,6 +282,7 @@ export function buildAuditLogsCsv(rows: AuditLogRecord[]): string {
     "Entity Type",
     "Entity ID",
     "IP Address",
+    "User Agent",
     "Before Data",
     "After Data",
   ];
@@ -194,13 +292,14 @@ export function buildAuditLogsCsv(rows: AuditLogRecord[]): string {
       [
         r.id,
         r.occurred_at,
-        r.actor_name || "System",
+        r.actor_name || (r.actor_role === "system" ? "System Scheduler" : "Unauthenticated"),
         r.actor_email || "",
         r.actor_role || "",
         r.action,
         r.entity_type,
         r.entity_id || "",
         r.ip_address || "",
+        r.user_agent || "",
         r.before_data ? JSON.stringify(r.before_data) : "",
         r.after_data ? JSON.stringify(r.after_data) : "",
       ]

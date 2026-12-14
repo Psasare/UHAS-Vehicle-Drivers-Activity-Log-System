@@ -2,8 +2,8 @@ import type { PoolClient } from "pg";
 import { query } from "@/lib/db";
 
 export interface AuditLogInput {
-  actorId: string;
-  actorRole: string;
+  actorId?: string | null;
+  actorRole?: string | null;
   action: string;
   entityType: string;
   entityId?: string | null;
@@ -12,13 +12,56 @@ export interface AuditLogInput {
   request?: Request;
 }
 
+function normalizeIpCandidate(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let value = raw.trim();
+  if (!value) return null;
+
+  // Handle RFC 7239 Forwarded header entries like for="[2001:db8::1]:4711" or for=192.0.2.43:1234
+  if (value.startsWith('"') && value.endsWith('"')) {
+    value = value.slice(1, -1).trim();
+  }
+  if (value.startsWith("[")) {
+    const closeIdx = value.indexOf("]");
+    if (closeIdx > 1) {
+      value = value.slice(1, closeIdx);
+    }
+  } else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(value)) {
+    value = value.split(":")[0];
+  }
+
+  return /^[0-9a-fA-F:.]{3,45}$/.test(value) ? value : null;
+}
+
 function extractClientIp(request?: Request): string | null {
   if (!request) return null;
-  const forwarded = request.headers.get("x-forwarded-for");
-  const candidate = forwarded ? forwarded.split(",")[0]?.trim() : request.headers.get("x-real-ip")?.trim();
-  if (!candidate) return null;
-  // Basic IPv4/IPv6 sanity check so Postgres INET cast never rejects malformed headers
-  return /^[0-9a-fA-F:.]{3,45}$/.test(candidate) ? candidate : null;
+
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    for (const part of forwardedFor.split(",")) {
+      const parsed = normalizeIpCandidate(part);
+      if (parsed) return parsed;
+    }
+  }
+
+  const singleHeaders = [
+    request.headers.get("cf-connecting-ip"),
+    request.headers.get("x-vercel-forwarded-for"),
+    request.headers.get("x-real-ip"),
+  ];
+  for (const headerVal of singleHeaders) {
+    const parsed = normalizeIpCandidate(headerVal);
+    if (parsed) return parsed;
+  }
+
+  const forwarded = request.headers.get("forwarded");
+  if (forwarded) {
+    const match = /for=([^;,\s]+)/i.exec(forwarded);
+    const parsed = normalizeIpCandidate(match?.[1]);
+    if (parsed) return parsed;
+  }
+
+  return null;
 }
 
 /**
@@ -35,15 +78,15 @@ export async function recordAuditLog(input: AuditLogInput, client?: PoolClient):
   `;
 
   const params = [
-    input.actorId,
-    input.actorRole,
+    input.actorId ?? null,
+    input.actorRole ?? null,
     input.action,
     input.entityType,
     input.entityId ?? null,
     input.beforeData !== undefined ? JSON.stringify(input.beforeData) : null,
     input.afterData !== undefined ? JSON.stringify(input.afterData) : null,
     extractClientIp(input.request),
-    input.request?.headers.get("user-agent") ?? null,
+    input.request?.headers.get("user-agent")?.slice(0, 500) ?? null,
   ];
 
   if (client) {
