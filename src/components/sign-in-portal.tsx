@@ -200,7 +200,7 @@ export function SignInPortal() {
       {!activePortal ? (
         <div className="portal-inner">
           <div className="portal-institution">
-            <div className="portal-crest-link">
+            <Link href="/" className="portal-crest-link" aria-label="Back to UHAS home">
               <img
                 src="/images/uhas-crest.png"
                 alt="University of Health and Allied Sciences Crest"
@@ -208,7 +208,7 @@ export function SignInPortal() {
                 height={86}
                 className="portal-crest-img"
               />
-            </div>
+            </Link>
             <h1 className="portal-univ-title">University of Health and Allied Sciences</h1>
             <p className="portal-univ-sub">Select your portal access level</p>
           </div>
@@ -230,6 +230,10 @@ export function SignInPortal() {
                 </button>
               ))}
             </div>
+
+            <p className="portal-foot-note">
+              <Link href="/">Back to home</Link>
+            </p>
           </div>
         </div>
       ) : (

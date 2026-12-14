@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { syncFleetUser } from "@/lib/db";
 import { BrandHeader } from "@/components/uhas-brand";
+import { SignOutButton } from "@/app/dashboard/sign-out-button";
 import { ExpensesConsole } from "./expenses-console";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +22,12 @@ export default async function DriverExpensesPage() {
         href="/dashboard"
         subtitle={`Driver · ${user.full_name}`}
         rightSlot={
-          <Link className="btn btn-secondary" href="/dashboard">
-            Dashboard
-          </Link>
+          <>
+            <Link className="btn btn-secondary" href="/dashboard">
+              Dashboard
+            </Link>
+            <SignOutButton />
+          </>
         }
       />
 

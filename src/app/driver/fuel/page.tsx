@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { syncFleetUser } from "@/lib/db";
 import { BrandHeader } from "@/components/uhas-brand";
+import { SignOutButton } from "@/app/dashboard/sign-out-button";
 import { FuelConsole } from "./fuel-console";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function DriverFuelPage() {
             <Link className="btn btn-secondary" href="/dashboard">
               Dashboard
             </Link>
+            <SignOutButton />
           </>
         }
       />

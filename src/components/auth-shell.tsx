@@ -18,7 +18,7 @@ export function AuthShell({
 
       <div className="portal-inner">
         <div className="portal-institution">
-          <Link href="/auth/sign-in" className="portal-crest-link" aria-label="Back to sign in">
+          <Link href="/" className="portal-crest-link" aria-label="Back to UHAS home">
             <img
               src="/images/uhas-crest.png"
               alt="University of Health and Allied Sciences Crest"

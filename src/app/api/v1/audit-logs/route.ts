@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/db";
 import { requireRole } from "@/lib/auth/rbac";
+import { buildAuditLogsCsv, queryAuditLogs } from "@/lib/audit-query";
 
 export const dynamic = "force-dynamic";
 
@@ -9,29 +9,35 @@ export async function GET(request: Request) {
   if (!authResult.ok) return authResult.response;
 
   const { searchParams } = new URL(request.url);
-  const rawLimit = Number(searchParams.get("limit") ?? "50");
-  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 200) : 50;
+  const format = searchParams.get("format");
+  const isCsv = format === "csv";
 
-  const { rows } = await query(
-    `SELECT
-       a.id,
-       a.actor_id,
-       u.full_name AS actor_name,
-       u.email AS actor_email,
-       a.actor_role,
-       a.action,
-       a.entity_type,
-       a.entity_id,
-       a.before_data,
-       a.after_data,
-       a.ip_address::text AS ip_address,
-       a.occurred_at
-     FROM public.audit_logs a
-     LEFT JOIN public.users u ON u.id = a.actor_id
-     ORDER BY a.occurred_at DESC, a.id DESC
-     LIMIT $1`,
-    [limit]
-  );
+  const rawLimit = Number(searchParams.get("limit") ?? (isCsv ? "200" : "50"));
+  const rawPage = Number(searchParams.get("page") ?? "1");
 
-  return NextResponse.json({ audit_logs: rows });
+  const result = await queryAuditLogs({
+    q: searchParams.get("q"),
+    action: searchParams.get("action"),
+    entityType: searchParams.get("entity_type"),
+    role: searchParams.get("role"),
+    from: searchParams.get("from"),
+    to: searchParams.get("to"),
+    page: Number.isFinite(rawPage) ? rawPage : 1,
+    limit: Number.isFinite(rawLimit) ? rawLimit : 50,
+  });
+
+  if (isCsv) {
+    const csv = buildAuditLogsCsv(result.audit_logs);
+    const stamp = new Date().toISOString().slice(0, 10);
+    return new NextResponse(csv, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="uhas-audit-trail-${stamp}.csv"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  return NextResponse.json(result);
 }

@@ -1,15 +1,12 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { BrandHeader } from "@/components/uhas-brand";
+import { SignOutButton } from "@/app/dashboard/sign-out-button";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const { data: session } = await auth.getSession();
-  if (!session?.user) {
-    redirect("/auth/sign-in");
-  }
 
   return (
     <>
@@ -24,6 +21,7 @@ export default async function HomePage() {
               <Link className="btn" href="/dashboard">
                 Open dashboard
               </Link>
+              <SignOutButton />
             </>
           ) : (
             <Link className="btn" href="/auth/sign-in">
