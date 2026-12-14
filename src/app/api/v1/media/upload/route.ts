@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ADMIN_MANAGER_ROLES, requireAuthUser } from "@/lib/auth/rbac";
+import { recordAuditLog } from "@/lib/audit";
 import { isValidMediaPurpose, MAX_MEDIA_BYTES, putPrivateMedia } from "@/lib/storage";
 import { isUuid } from "@/lib/validation";
 
@@ -49,6 +50,22 @@ export async function POST(request: Request) {
       ownerUserId,
       mimeType: file.type || "image/jpeg",
       buffer,
+    });
+    await recordAuditLog({
+      actorId: authResult.user.id,
+      actorRole: authResult.user.role,
+      action: "MEDIA_UPLOAD",
+      entityType: "media",
+      entityId: ownerUserId,
+      afterData: {
+        purpose,
+        object_key: stored.objectKey,
+        owner_user_id: ownerUserId,
+        mime_type: stored.mimeType,
+        byte_size: stored.byteSize,
+        backend: stored.backend,
+      },
+      request,
     });
     return NextResponse.json(
       {

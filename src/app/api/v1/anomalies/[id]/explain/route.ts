@@ -22,8 +22,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const result = await withTransaction(async (client) => {
-    const existing = await client.query<{ id: string; driver_id: string | null }>(
-      `SELECT id, driver_id FROM public.anomaly_flags WHERE id = $1 LIMIT 1`,
+    const existing = await client.query<{
+      id: string;
+      driver_id: string | null;
+      driver_explanation: string | null;
+      flag_type: string;
+    }>(
+      `SELECT id, driver_id, driver_explanation, flag_type FROM public.anomaly_flags WHERE id = $1 LIMIT 1`,
       [id]
     );
     if (!existing.rows[0]) return { notFound: true as const };
@@ -46,7 +51,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         action: "ANOMALY_EXPLAIN",
         entityType: "anomaly_flag",
         entityId: id,
-        afterData: { driver_explanation: explanation },
+        beforeData: {
+          flag_type: existing.rows[0].flag_type,
+          driver_explanation: existing.rows[0].driver_explanation,
+        },
+        afterData: {
+          flag_type: existing.rows[0].flag_type,
+          driver_explanation: explanation,
+        },
         request,
       },
       client

@@ -22,6 +22,6 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => ({}));
   const months = optionalNumber(body?.retention_months) ?? Number(process.env.RETENTION_MONTHS || "12");
-  const result = await runRetentionCleanup(months, actor);
+  const result = await runRetentionCleanup(months, actor, request);
   return NextResponse.json({ ok: true, ...result });
 }

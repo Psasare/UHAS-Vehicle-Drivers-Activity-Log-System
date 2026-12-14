@@ -19,6 +19,6 @@ export async function POST(request: Request) {
     actor = { id: authResult.user.id, role: authResult.user.role };
   }
 
-  const summary = await runDailyAlerts(actor);
+  const summary = await runDailyAlerts(actor, request);
   return NextResponse.json({ ok: true, summary });
 }

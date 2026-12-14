@@ -17,7 +17,10 @@ export interface DailyAlertsSummary {
  * - Vehicle insurance & roadworthiness expiring within 30 days
  * - Prior-day shifts left open -> flagged_unclosed + anomaly + alert
  */
-export async function runDailyAlerts(actor?: { id: string; role: string }): Promise<DailyAlertsSummary> {
+export async function runDailyAlerts(
+  actor?: { id: string; role: string },
+  request?: Request
+): Promise<DailyAlertsSummary> {
   const summary: DailyAlertsSummary = {
     serviceDue: 0,
     licenseExpiry: 0,
@@ -204,18 +207,20 @@ export async function runDailyAlerts(actor?: { id: string; role: string }): Prom
       if (res.created) summary.unclosedShifts += 1;
     }
 
-    if (actor) {
-      await recordAuditLog(
-        {
-          actorId: actor.id,
-          actorRole: actor.role,
-          action: "JOB_DAILY_ALERTS",
-          entityType: "system_job",
-          afterData: summary,
+    await recordAuditLog(
+      {
+        actorId: actor?.id ?? null,
+        actorRole: actor?.role ?? "system",
+        action: "JOB_DAILY_ALERTS",
+        entityType: "system_job",
+        afterData: {
+          trigger: actor ? "manual" : "scheduled_cron",
+          ...summary,
         },
-        client
-      );
-    }
+        request,
+      },
+      client
+    );
   });
 
   return summary;
@@ -227,7 +232,8 @@ export async function runDailyAlerts(actor?: { id: string; role: string }): Prom
  */
 export async function runRetentionCleanup(
   retentionMonths = 12,
-  actor?: { id: string; role: string }
+  actor?: { id: string; role: string },
+  request?: Request
 ): Promise<{ retentionMonths: number; deletedBreadcrumbs: number }> {
   const safeMonths = Math.max(1, Math.min(120, Math.trunc(retentionMonths)));
 
@@ -239,18 +245,21 @@ export async function runRetentionCleanup(
     );
     const deletedBreadcrumbs = delRes.rowCount ?? 0;
 
-    if (actor) {
-      await recordAuditLog(
-        {
-          actorId: actor.id,
-          actorRole: actor.role,
-          action: "JOB_RETENTION_CLEANUP",
-          entityType: "trip_breadcrumbs",
-          afterData: { retention_months: safeMonths, deleted_breadcrumbs: deletedBreadcrumbs },
+    await recordAuditLog(
+      {
+        actorId: actor?.id ?? null,
+        actorRole: actor?.role ?? "system",
+        action: "JOB_RETENTION_CLEANUP",
+        entityType: "trip_breadcrumbs",
+        afterData: {
+          trigger: actor ? "manual" : "scheduled_cron",
+          retention_months: safeMonths,
+          deleted_breadcrumbs: deletedBreadcrumbs,
         },
-        client
-      );
-    }
+        request,
+      },
+      client
+    );
 
     return { retentionMonths: safeMonths, deletedBreadcrumbs };
   });

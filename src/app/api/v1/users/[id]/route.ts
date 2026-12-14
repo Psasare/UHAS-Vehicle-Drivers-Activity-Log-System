@@ -183,11 +183,25 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         authUserToRevoke = target.auth_user_id;
       }
 
+      const nextLicenseNumber =
+        nextRole === "driver" && licenseNumber ? licenseNumber : target.license_number;
+      const nextLicenseClass =
+        nextRole === "driver" && licenseClass ? licenseClass : target.license_class;
+      const nextLicenseExpiry =
+        nextRole === "driver" && licenseExpiryDate ? licenseExpiryDate : target.license_expiry_date;
+
+      const auditAction =
+        nextDisabled && !target.is_disabled
+          ? "LOCK_USER"
+          : !nextDisabled && target.is_disabled
+            ? "UNLOCK_USER"
+            : "UPDATE";
+
       await recordAuditLog(
         {
           actorId: actor.id,
           actorRole: actor.role,
-          action: nextDisabled && !target.is_disabled ? "LOCK_USER" : "UPDATE",
+          action: auditAction,
           entityType: "user",
           entityId: id,
           beforeData: {
@@ -199,6 +213,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
             department_id: target.department_id,
             account_status: target.account_status,
             is_disabled: target.is_disabled,
+            license_number: target.license_number,
+            license_class: target.license_class,
+            license_expiry_date: target.license_expiry_date,
           },
           afterData: {
             full_name: rows[0].full_name,
@@ -209,6 +226,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
             department_id: rows[0].department_id,
             account_status: rows[0].account_status,
             is_disabled: rows[0].is_disabled,
+            license_number: nextLicenseNumber,
+            license_class: nextLicenseClass,
+            license_expiry_date: nextLicenseExpiry,
           },
           request,
         },

@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { formatRoleLabel, ROLE_LABELS, type RoleCode } from "@/lib/auth/roles";
-import type { AuditLogRecord, AuditQueryResult } from "@/lib/audit-query";
+import type { AuditCategoryFilter, AuditLogRecord, AuditQueryResult } from "@/lib/audit-query";
 
 const ENTITY_LABELS: Record<string, string> = {
   user: "User Account",
@@ -12,22 +12,98 @@ const ENTITY_LABELS: Record<string, string> = {
   uhas_location: "Campus Point",
   daily_shift: "Daily Shift",
   trip: "Trip",
+  trip_breadcrumbs: "GPS Breadcrumbs",
   fuel_entry: "Fuel Entry",
   maintenance_entry: "Expense / Maintenance",
   anomaly_flag: "Anomaly Flag",
   alert: "Alert",
+  auth_session: "Authentication",
+  audit_log: "Audit Trail",
+  report: "Management Report",
+  media: "Private Media",
+  system_job: "System Job",
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  full_name: "Full Name",
+  phone_number: "Phone Number",
+  staff_id: "Staff ID",
+  email: "Email",
+  gender: "Gender",
+  role: "Role",
+  department_id: "Department ID",
+  account_status: "Account Status",
+  is_disabled: "Account Disabled",
+  license_number: "License Number",
+  license_class: "License Class",
+  license_expiry_date: "License Expiry",
+  registration_number: "Registration Number",
+  chassis_number: "Chassis / VIN",
+  assigned_driver_id: "Assigned Driver ID",
+  assigned_department_id: "Assigned Department ID",
+  current_odometer_km: "Current Odometer (km)",
+  odometer_status: "Odometer Status",
+  approval_status: "Approval Status",
+  review_note: "Review Note",
+  driver_explanation: "Driver Explanation",
+  start_place_name: "Start Point",
+  end_place_name: "Destination",
+  start_odometer_km: "Start Odometer (km)",
+  end_odometer_km: "End Odometer (km)",
+  official_distance_km: "Official Distance (km)",
+  gps_checkpoint_distance_km: "GPS Distance (km)",
+  gps_breadcrumb_distance_km: "Breadcrumb Distance (km)",
+  litres_normalized: "Litres (Normalized)",
+  total_cost: "Total Cost (GHS)",
+  is_full_tank: "Full Tank",
+  computed_km_per_litre: "Computed km/L",
+  work_type: "Work / Expense Type",
+  workshop_name: "Workshop / Vendor",
+  parts_replaced: "Parts / Items",
+  next_service_due_date_set: "Next Service Date",
+  next_service_due_km_set: "Next Service (km)",
+  is_read: "Marked Read",
+  object_key: "Storage Key",
+  mime_type: "MIME Type",
+  byte_size: "File Size (bytes)",
+  exported_rows: "Exported Rows",
+  total_matching: "Total Matching Rows",
+  http_status: "HTTP Status",
+  attempted_email: "Attempted Email",
+  revoke_other_sessions: "Revoked Other Sessions",
 };
 
 const IGNORED_DIFF_KEYS = new Set(["updated_at", "created_at", "server_received_at"]);
 
 interface DiffEntry {
   field: string;
+  label: string;
   before: string;
   after: string;
 }
 
+function formatFieldLabel(key: string): string {
+  if (FIELD_LABELS[key]) return FIELD_LABELS[key];
+  return key
+    .split("_")
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+    .join(" ");
+}
+
+function formatActorRoleDisplay(role: string | null): string {
+  if (!role || role === "anonymous") return "Unauthenticated";
+  if (role === "system") return "System Scheduler";
+  return formatRoleLabel(role);
+}
+
+function formatActorNameDisplay(row: AuditLogRecord): string {
+  if (row.actor_name) return row.actor_name;
+  if (row.actor_role === "system") return "System Scheduler";
+  return "Unauthenticated";
+}
+
 function formatVal(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "-";
+  if (value === null || value === undefined || value === "") return "None";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
@@ -48,7 +124,7 @@ function computeFieldDiffs(
     const bStr = formatVal(b[key]);
     const aStr = formatVal(a[key]);
     if (before && after && bStr === aStr) continue;
-    diffs.push({ field: key, before: bStr, after: aStr });
+    diffs.push({ field: key, label: formatFieldLabel(key), before: bStr, after: aStr });
   }
   return diffs;
 }
@@ -58,16 +134,39 @@ function summarizeRecord(row: AuditLogRecord): string {
   const before = row.before_data && typeof row.before_data === "object" ? row.before_data : null;
   const primary = after || before;
 
+  if (row.action === "AUDIT_LOG_EXPORT" && after) {
+    return `Exported ${after.exported_rows ?? 0} rows (${String(after.format || "csv").toUpperCase()})`;
+  }
+  if (row.action === "REPORT_EXPORT" && after) {
+    return `${String(after.format || "xlsx").toUpperCase()} report (${after.from || "start"} to ${after.to || "today"})`;
+  }
+  if (row.action === "AUTH_SIGN_IN" && after) {
+    return `Signed in: ${(after.email as string) || (after.full_name as string) || "verified account"}`;
+  }
+  if (row.action === "AUTH_SIGN_IN_FAILED" && after) {
+    return `Failed sign-in for ${(after.email as string) || "unknown email"} (HTTP ${after.http_status ?? 401})`;
+  }
+  if (row.action === "AUTH_SIGN_OUT" && after) {
+    return `Signed out: ${(after.email as string) || (after.full_name as string) || "session ended"}`;
+  }
+  if (row.action === "AUTH_SIGN_UP_BLOCKED" && after) {
+    return `Blocked public sign-up (${(after.attempted_email as string) || (after.path as string) || "endpoint"})`;
+  }
+  if (row.action === "MEDIA_UPLOAD" && after) {
+    return `${String(after.purpose || "media").replaceAll("_", " ")} (${after.mime_type || "image"}, ${after.byte_size ?? 0} B)`;
+  }
+
   const label =
     (primary?.full_name as string) ||
     (primary?.registration_number as string) ||
+    (primary?.title as string) ||
     (primary?.name as string) ||
     (primary?.email as string) ||
     (primary?.description as string) ||
     null;
 
   if (before && after) {
-    const changedFields = computeFieldDiffs(before, after).map((d) => d.field.replaceAll("_", " "));
+    const changedFields = computeFieldDiffs(before, after).map((d) => d.label);
     if (changedFields.length > 0) {
       const preview = changedFields.slice(0, 3).join(", ");
       const extra = changedFields.length > 3 ? ` +${changedFields.length - 3} more` : "";
@@ -86,10 +185,25 @@ function summarizeRecord(row: AuditLogRecord): string {
 
 function actionBadgeStyle(action: string): { background: string; color: string; borderColor: string } {
   const upper = action.toUpperCase();
-  if (upper.includes("ARCHIVE") || upper.includes("LOCK") || upper.includes("REJECT") || upper.includes("DELETE")) {
+  if (
+    upper.includes("ARCHIVE") ||
+    upper.includes("LOCK") ||
+    upper.includes("REJECT") ||
+    upper.includes("DELETE") ||
+    upper.includes("FAILED") ||
+    upper.includes("BLOCKED")
+  ) {
     return { background: "#fef2f2", color: "#b91c1c", borderColor: "#fecaca" };
   }
-  if (upper.includes("UPDATE") || upper.includes("CORRECTION") || upper.includes("RESOLVE") || upper.includes("FLAG")) {
+  if (
+    upper.includes("UPDATE") ||
+    upper.includes("CORRECTION") ||
+    upper.includes("RESOLVE") ||
+    upper.includes("DISMISS") ||
+    upper.includes("FLAG") ||
+    upper.includes("PASSWORD") ||
+    upper.includes("EXPORT")
+  ) {
     return { background: "#fdfae6", color: "#7a5c00", borderColor: "rgba(212, 177, 6, 0.4)" };
   }
   return { background: "#eef8f1", color: "#023c14", borderColor: "rgba(14, 116, 59, 0.22)" };
@@ -108,6 +222,14 @@ function formatTimestamp(iso: string): string {
   });
 }
 
+const CATEGORY_TABS: Array<{ key: "" | AuditCategoryFilter; label: string }> = [
+  { key: "", label: "All Events" },
+  { key: "security", label: "Auth & Security" },
+  { key: "reviews", label: "Approvals & Reviews" },
+  { key: "changes", label: "Account & Record Edits" },
+  { key: "operations", label: "Fleet Operations" },
+];
+
 export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult }) {
   const [data, setData] = useState<AuditQueryResult>(initialData);
   const [loading, setLoading] = useState(false);
@@ -117,21 +239,56 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
   const [action, setAction] = useState("");
   const [entityType, setEntityType] = useState("");
   const [role, setRole] = useState("");
+  const [category, setCategory] = useState<"" | AuditCategoryFilter>("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [limit, setLimit] = useState(50);
+
+  const [scopedActor, setScopedActor] = useState<{ id: string; label: string } | null>(null);
+  const [scopedEntity, setScopedEntity] = useState<{ id: string; type: string } | null>(null);
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showRawJson, setShowRawJson] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  function buildParams(page = 1, extra?: Record<string, string>) {
+  interface QueryOverride {
+    q?: string;
+    action?: string;
+    entityType?: string;
+    role?: string;
+    category?: "" | AuditCategoryFilter;
+    from?: string;
+    to?: string;
+    limit?: number;
+    actorId?: string | null;
+    entityId?: string | null;
+  }
+
+  function buildParams(page = 1, override?: QueryOverride, extra?: Record<string, string>) {
     const params = new URLSearchParams();
+    const effLimit = override?.limit ?? limit;
+    const effQ = (override?.q !== undefined ? override.q : q).trim();
+    const effAction = override?.action !== undefined ? override.action : action;
+    const effEntityType = override?.entityType !== undefined ? override.entityType : entityType;
+    const effRole = override?.role !== undefined ? override.role : role;
+    const effCategory = override?.category !== undefined ? override.category : category;
+    const effFrom = override?.from !== undefined ? override.from : from;
+    const effTo = override?.to !== undefined ? override.to : to;
+    const effActorId = override?.actorId !== undefined ? override.actorId : scopedActor?.id ?? null;
+    const effEntityId = override?.entityId !== undefined ? override.entityId : scopedEntity?.id ?? null;
+
     params.set("page", String(page));
-    params.set("limit", "50");
-    if (q.trim()) params.set("q", q.trim());
-    if (action) params.set("action", action);
-    if (entityType) params.set("entity_type", entityType);
-    if (role) params.set("role", role);
-    if (from) params.set("from", from);
-    if (to) params.set("to", to);
+    params.set("limit", String(effLimit));
+    if (effQ) params.set("q", effQ);
+    if (effAction) params.set("action", effAction);
+    if (effEntityType) params.set("entity_type", effEntityType);
+    if (effRole) params.set("role", effRole);
+    if (effCategory) params.set("category", effCategory);
+    if (effFrom) params.set("from", effFrom);
+    if (effTo) params.set("to", effTo);
+    if (effActorId) params.set("actor_id", effActorId);
+    if (effEntityId) params.set("entity_id", effEntityId);
+
     if (extra) {
       for (const [k, v] of Object.entries(extra)) {
         params.set(k, v);
@@ -140,11 +297,11 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
     return params.toString();
   }
 
-  async function fetchLogs(nextPage = 1, overrideQuery?: string) {
+  async function fetchLogs(nextPage = 1, override?: QueryOverride) {
     setLoading(true);
     setError(null);
     try {
-      const qs = overrideQuery ?? buildParams(nextPage);
+      const qs = buildParams(nextPage, override);
       const res = await fetch(`/api/v1/audit-logs?${qs}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) {
@@ -165,17 +322,66 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
     fetchLogs(1);
   }
 
+  function handleCategoryChange(nextCategory: "" | AuditCategoryFilter) {
+    setCategory(nextCategory);
+    fetchLogs(1, { category: nextCategory });
+  }
+
+  function handleLimitChange(nextLimit: number) {
+    setLimit(nextLimit);
+    fetchLogs(1, { limit: nextLimit });
+  }
+
+  function handleDrillActor(row: AuditLogRecord) {
+    if (!row.actor_id) return;
+    const next = { id: row.actor_id, label: formatActorNameDisplay(row) };
+    setScopedActor(next);
+    fetchLogs(1, { actorId: next.id });
+  }
+
+  function handleDrillEntity(row: AuditLogRecord) {
+    if (!row.entity_id) return;
+    const next = { id: row.entity_id, type: row.entity_type };
+    setScopedEntity(next);
+    fetchLogs(1, { entityId: next.id, entityType: row.entity_type });
+    setEntityType(row.entity_type);
+  }
+
   function handleReset() {
     setQ("");
     setAction("");
     setEntityType("");
     setRole("");
+    setCategory("");
     setFrom("");
     setTo("");
-    fetchLogs(1, "page=1&limit=50");
+    setScopedActor(null);
+    setScopedEntity(null);
+    fetchLogs(1, {
+      q: "",
+      action: "",
+      entityType: "",
+      role: "",
+      category: "",
+      from: "",
+      to: "",
+      actorId: null,
+      entityId: null,
+    });
   }
 
-  const csvExportHref = `/api/v1/audit-logs?${buildParams(1, { format: "csv", limit: "200" })}`;
+  async function handleCopyId(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedId(value);
+      setTimeout(() => setCopiedId((curr) => (curr === value ? null : curr)), 1800);
+    } catch {
+      // Clipboard API unavailable
+    }
+  }
+
+  const csvExportHref = `/api/v1/audit-logs?${buildParams(1, undefined, { format: "csv", limit: "5000" })}`;
+  const jsonExportHref = `/api/v1/audit-logs?${buildParams(1, undefined, { format: "json", limit: "5000" })}`;
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
@@ -189,7 +395,7 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
           <div className="stat-value num">{data.summary.last_24h}</div>
         </div>
         <div className="card">
-          <div className="muted">Account &amp; security events</div>
+          <div className="muted">Auth &amp; security events</div>
           <div className="stat-value num">{data.summary.security_events}</div>
         </div>
         <div className="card">
@@ -206,11 +412,11 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
               <span className="badge">Append-only database protected</span>
             </div>
             <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
-              Every account change, approval, vehicle assignment, campus point edit, and daily record is permanently
-              logged and cannot be altered or deleted.
+              Every sign-in, password update, account edit, approval, export, campus point change, and daily record is
+              permanently logged and protected by a PostgreSQL immutability trigger.
             </p>
           </div>
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
               className="btn btn-secondary"
@@ -219,19 +425,86 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
             >
               {loading ? "Refreshing..." : "Refresh"}
             </button>
+            <a className="btn btn-secondary" href={jsonExportHref}>
+              Export JSON
+            </a>
             <a className="btn" href={csvExportHref}>
               Export CSV
             </a>
           </div>
         </div>
 
+        <div className="row" style={{ gap: 6, marginBottom: 14, flexWrap: "wrap" }}>
+          {CATEGORY_TABS.map((tab) => (
+            <button
+              key={tab.key || "all"}
+              type="button"
+              className={`nav-pill ${category === tab.key ? "nav-pill-active" : ""}`}
+              disabled={loading}
+              onClick={() => handleCategoryChange(tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {(scopedActor || scopedEntity) && (
+          <div className="row" style={{ gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+            {scopedActor && (
+              <span className="badge" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                Actor history: {scopedActor.label}
+                <button
+                  type="button"
+                  aria-label="Clear actor filter"
+                  onClick={() => {
+                    setScopedActor(null);
+                    fetchLogs(1, { actorId: null });
+                  }}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    cursor: "pointer",
+                    fontWeight: 700,
+                    padding: "0 2px",
+                    color: "inherit",
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            )}
+            {scopedEntity && (
+              <span className="badge" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                Record history: {ENTITY_LABELS[scopedEntity.type] || scopedEntity.type} ({scopedEntity.id.slice(0, 8)}...)
+                <button
+                  type="button"
+                  aria-label="Clear record filter"
+                  onClick={() => {
+                    setScopedEntity(null);
+                    fetchLogs(1, { entityId: null });
+                  }}
+                  style={{
+                    border: "none",
+                    background: "transparent",
+                    cursor: "pointer",
+                    fontWeight: 700,
+                    padding: "0 2px",
+                    color: "inherit",
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            )}
+          </div>
+        )}
+
         <form onSubmit={handleFilterSubmit}>
           <div className="form-grid" style={{ marginBottom: 12 }}>
             <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="au-q">Search actor, email, ID, IP, or change data</label>
+              <label htmlFor="au-q">Search actor, email, ID, IP, client, or change data</label>
               <input
                 id="au-q"
-                placeholder="e.g. name, plate, email, or UUID..."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -270,6 +543,8 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                     {ROLE_LABELS[r]}
                   </option>
                 ))}
+                <option value="system">System Scheduler</option>
+                <option value="anonymous">Unauthenticated</option>
               </select>
             </div>
 
@@ -284,16 +559,31 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
             </div>
           </div>
 
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button className="btn" type="submit" disabled={loading}>
               {loading ? "Filtering..." : "Apply filters"}
             </button>
             <button className="btn btn-secondary" type="button" disabled={loading} onClick={handleReset}>
               Reset
             </button>
-            <span className="muted" style={{ marginLeft: "auto", fontSize: "0.84rem" }}>
-              Showing <strong>{data.audit_logs.length}</strong> of <strong>{data.total}</strong> matching events
-            </span>
+            <div className="row" style={{ marginLeft: "auto", gap: 10 }}>
+              <label htmlFor="au-limit" className="muted" style={{ fontSize: "0.82rem" }}>
+                Rows per page
+              </label>
+              <select
+                id="au-limit"
+                value={limit}
+                onChange={(e) => handleLimitChange(Number(e.target.value))}
+                style={{ padding: "5px 8px", borderRadius: 8, border: "1px solid var(--border)" }}
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+              <span className="muted" style={{ fontSize: "0.84rem" }}>
+                Showing <strong>{data.audit_logs.length}</strong> of <strong>{data.total}</strong> matching events
+              </span>
+            </div>
           </div>
         </form>
       </div>
@@ -339,9 +629,9 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                           {formatTimestamp(row.occurred_at)}
                         </td>
                         <td>
-                          <strong>{row.actor_name || "System"}</strong>
+                          <strong>{formatActorNameDisplay(row)}</strong>
                           <div className="muted" style={{ fontSize: "0.78rem" }}>
-                            {formatRoleLabel(row.actor_role)}
+                            {formatActorRoleDisplay(row.actor_role)}
                             {row.actor_email ? ` · ${row.actor_email}` : ""}
                           </div>
                         </td>
@@ -364,7 +654,7 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                           </div>
                         </td>
                         <td style={{ whiteSpace: "nowrap", fontSize: "0.8rem" }}>
-                          {row.ip_address ? <code>{row.ip_address}</code> : <span className="muted">-</span>}
+                          {row.ip_address ? <code>{row.ip_address}</code> : <span className="muted">Local / Internal</span>}
                         </td>
                         <td>
                           <button
@@ -390,7 +680,17 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                             >
                               <div style={{ fontSize: "0.82rem" }}>
                                 <strong>Event #{row.id}</strong> &middot; Record ID:{" "}
-                                <code>{row.entity_id || "-"}</code>
+                                <code>{row.entity_id || "None"}</code>
+                                {row.entity_id && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    style={{ marginLeft: 8, padding: "2px 8px", fontSize: "0.72rem" }}
+                                    onClick={() => handleCopyId(row.entity_id!)}
+                                  >
+                                    {copiedId === row.entity_id ? "Copied" : "Copy ID"}
+                                  </button>
+                                )}
                                 {row.ip_address ? (
                                   <>
                                     {" "}
@@ -398,14 +698,36 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                                   </>
                                 ) : null}
                               </div>
-                              <button
-                                type="button"
-                                className="btn btn-secondary"
-                                style={{ padding: "4px 10px", fontSize: "0.76rem" }}
-                                onClick={() => setShowRawJson((v) => !v)}
-                              >
-                                {showRawJson ? "Show field diff" : "Show raw JSON"}
-                              </button>
+                              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                                {row.entity_id && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    style={{ padding: "4px 10px", fontSize: "0.76rem" }}
+                                    onClick={() => handleDrillEntity(row)}
+                                  >
+                                    Record history
+                                  </button>
+                                )}
+                                {row.actor_id && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    style={{ padding: "4px 10px", fontSize: "0.76rem" }}
+                                    onClick={() => handleDrillActor(row)}
+                                  >
+                                    Actor activity
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ padding: "4px 10px", fontSize: "0.76rem" }}
+                                  onClick={() => setShowRawJson((v) => !v)}
+                                >
+                                  {showRawJson ? "Show field diff" : "Show raw JSON"}
+                                </button>
+                              </div>
                             </div>
 
                             {row.user_agent && (
@@ -461,7 +783,7 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                               </div>
                             ) : diffs.length === 0 ? (
                               <p className="muted" style={{ margin: 0 }}>
-                                No field-level diff payload was attached to this event.
+                                No field-level changes were attached to this event.
                               </p>
                             ) : (
                               <div className="table-wrap">
@@ -477,7 +799,10 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                                     {diffs.map((d) => (
                                       <tr key={d.field}>
                                         <td>
-                                          <code>{d.field}</code>
+                                          <strong>{d.label}</strong>
+                                          <div className="muted" style={{ fontSize: "0.72rem" }}>
+                                            <code>{d.field}</code>
+                                          </div>
                                         </td>
                                         <td style={{ color: "#7a5c00", fontSize: "0.82rem" }}>{d.before}</td>
                                         <td style={{ color: "#023c14", fontWeight: 600, fontSize: "0.82rem" }}>

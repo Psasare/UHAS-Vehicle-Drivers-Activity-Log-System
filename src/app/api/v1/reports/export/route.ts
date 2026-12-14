@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAuthUser } from "@/lib/auth/rbac";
+import { recordAuditLog } from "@/lib/audit";
 import { getScopedFleetReport } from "@/lib/reports";
 import { generateExcelReport, generatePdfReport } from "@/lib/report-export";
 import { isUuid, optionalDateString, optionalString } from "@/lib/validation";
@@ -39,6 +40,24 @@ export async function GET(request: Request) {
   });
 
   const stamp = new Date().toISOString().slice(0, 10);
+
+  await recordAuditLog({
+    actorId: authResult.user.id,
+    actorRole: authResult.user.role,
+    action: "REPORT_EXPORT",
+    entityType: "report",
+    afterData: {
+      format,
+      from: report.filters.from,
+      to: report.filters.to,
+      department_id: report.filters.department_id,
+      vehicle_id: vehicleId,
+      driver_id: driverId,
+      total_trips: report.summary.total_trips,
+      total_distance_km: report.summary.total_distance_km,
+    },
+    request,
+  });
 
   if (format === "xlsx") {
     const buffer = await generateExcelReport(report);

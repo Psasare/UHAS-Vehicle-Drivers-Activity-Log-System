@@ -33,6 +33,7 @@ export function MaintenanceManager({
 }) {
   const router = useRouter();
   const [entries, setEntries] = useState(initialEntries);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,20 +95,30 @@ export function MaintenanceManager({
     }
   }
 
-  async function handleApprove(id: string) {
+  async function handleReview(id: string, decision: "approved" | "needs_correction" | "rejected") {
+    const noteText = (notes[id] || "").trim();
+    if ((decision === "needs_correction" || decision === "rejected") && !noteText) {
+      setError("Enter a review note before requesting a correction or rejecting.");
+      return;
+    }
+
     setBusyId(id);
     setError(null);
     try {
       const res = await fetch(`/api/v1/maintenance/${id}/review`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision: "approved", review_note: "Reviewed by Fleet Officer" }),
+        body: JSON.stringify({
+          decision,
+          review_note: noteText || null,
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Could not approve maintenance entry.");
+        setError(json.error || "Could not update maintenance entry status.");
         return;
       }
+      setNotes((prev) => ({ ...prev, [id]: "" }));
       await refreshEntries();
     } finally {
       setBusyId(null);
@@ -123,73 +134,74 @@ export function MaintenanceManager({
             <span className="badge">Add</span>
           </summary>
           <div className="disclosure-body">
-          <form onSubmit={handleCreate}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="m-veh">Vehicle</label>
-                <select id="m-veh" required value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.registration_number} - {v.make} {v.model}
-                    </option>
-                  ))}
-                </select>
+            <form onSubmit={handleCreate}>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="m-veh">Vehicle</label>
+                  <select id="m-veh" required value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.registration_number} - {v.make} {v.model}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="m-type">Work Type</label>
+                  <select id="m-type" value={workType} onChange={(e) => setWorkType(e.target.value)}>
+                    <option value="routine_service">Routine Service</option>
+                    <option value="repair">Repair</option>
+                    <option value="tyres">Tyres</option>
+                    <option value="battery">Battery</option>
+                    <option value="car_wash">Car Wash &amp; Cleaning</option>
+                    <option value="tolls_parking">Tolls &amp; Parking</option>
+                    <option value="lubricants_fluids">Lubricants &amp; Fluids</option>
+                    <option value="spare_parts">Spare Parts</option>
+                    <option value="daily_expense">Other Daily Expense</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="m-cost">Cost (GHS)</label>
+                  <input id="m-cost" type="number" step="0.01" required value={cost} onChange={(e) => setCost(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="m-odo">Odometer (km)</label>
+                  <input id="m-odo" type="number" step="0.1" value={odometerKm} onChange={(e) => setOdometerKm(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="m-shop">Workshop</label>
+                  <input id="m-shop" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="m-parts">Parts Replaced</label>
+                  <input id="m-parts" value={partsReplaced} onChange={(e) => setPartsReplaced(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="m-next-date">Next Service Due Date</label>
+                  <input id="m-next-date" type="date" value={nextServiceDate} onChange={(e) => setNextServiceDate(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="m-next-km">Next Service Due (km)</label>
+                  <input id="m-next-km" type="number" step="0.1" value={nextServiceKm} onChange={(e) => setNextServiceKm(e.target.value)} />
+                </div>
               </div>
               <div className="field">
-                <label htmlFor="m-type">Work Type</label>
-                <select id="m-type" value={workType} onChange={(e) => setWorkType(e.target.value)}>
-                  <option value="routine_service">Routine Service</option>
-                  <option value="repair">Repair</option>
-                  <option value="tyres">Tyres</option>
-                  <option value="battery">Battery</option>
-                  <option value="car_wash">Car Wash &amp; Cleaning</option>
-                  <option value="tolls_parking">Tolls &amp; Parking</option>
-                  <option value="lubricants_fluids">Lubricants &amp; Fluids</option>
-                  <option value="spare_parts">Spare Parts</option>
-                  <option value="daily_expense">Other Daily Expense</option>
-                  <option value="other">Other</option>
-                </select>
+                <label htmlFor="m-desc">Description</label>
+                <input id="m-desc" required value={description} onChange={(e) => setDescription(e.target.value)} />
               </div>
-              <div className="field">
-                <label htmlFor="m-cost">Cost (GHS)</label>
-                <input id="m-cost" type="number" step="0.01" required value={cost} onChange={(e) => setCost(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="m-odo">Odometer (km)</label>
-                <input id="m-odo" type="number" step="0.1" value={odometerKm} onChange={(e) => setOdometerKm(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="m-shop">Workshop</label>
-                <input id="m-shop" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="m-parts">Parts Replaced</label>
-                <input id="m-parts" value={partsReplaced} onChange={(e) => setPartsReplaced(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="m-next-date">Next Service Due Date</label>
-                <input id="m-next-date" type="date" value={nextServiceDate} onChange={(e) => setNextServiceDate(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="m-next-km">Next Service Due (km)</label>
-                <input id="m-next-km" type="number" step="0.1" value={nextServiceKm} onChange={(e) => setNextServiceKm(e.target.value)} />
-              </div>
-            </div>
-            <div className="field">
-              <label htmlFor="m-desc">Description</label>
-              <input id="m-desc" required value={description} onChange={(e) => setDescription(e.target.value)} />
-            </div>
-            {error && <p className="error">{error}</p>}
-            <button className="btn" type="submit" disabled={saving || vehicles.length === 0}>
-              {saving ? "Saving..." : "Save and approve"}
-            </button>
-          </form>
+              {error && <p className="error">{error}</p>}
+              <button className="btn" type="submit" disabled={saving || vehicles.length === 0}>
+                {saving ? "Saving..." : "Save and approve"}
+              </button>
+            </form>
           </div>
         </details>
       )}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Vehicle Expenses, Maintenance &amp; Issue Log ({entries.length})</h2>
+        {error && <p className="error">{error}</p>}
         <div className="table-wrap">
           <table>
             <thead>
@@ -198,7 +210,7 @@ export function MaintenanceManager({
                 <th>Description &amp; Workshop</th>
                 <th>Cost &amp; Next Due</th>
                 <th>Status</th>
-                {canManage && <th>Action</th>}
+                {canManage && <th>Review</th>}
               </tr>
             </thead>
             <tbody>
@@ -216,12 +228,17 @@ export function MaintenanceManager({
                       <div className="muted" style={{ fontSize: "0.78rem" }}>
                         {entry.work_type.replaceAll("_", " ")} &middot; {entry.department_name}
                       </div>
+                      {entry.reported_by_name && (
+                        <div className="muted" style={{ fontSize: "0.76rem" }}>
+                          Reported by {entry.reported_by_name}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {entry.description}
                       {(entry.workshop_name || entry.parts_replaced) && (
                         <div className="muted" style={{ fontSize: "0.78rem" }}>
-                          {entry.workshop_name || "-"} {entry.parts_replaced ? `· Items: ${entry.parts_replaced}` : ""}
+                          {entry.workshop_name || "No workshop"} {entry.parts_replaced ? `· Items: ${entry.parts_replaced}` : ""}
                         </div>
                       )}
                       {entry.receipt_photo_key && (
@@ -244,24 +261,64 @@ export function MaintenanceManager({
                       )}
                     </td>
                     <td>
-                      <span className={entry.approval_status === "approved" ? "badge" : "badge badge-warn"}>
-                        {entry.approval_status}
+                      <span
+                        className={
+                          entry.approval_status === "approved"
+                            ? "badge"
+                            : entry.approval_status === "submitted"
+                              ? "badge badge-muted"
+                              : "badge badge-warn"
+                        }
+                      >
+                        {entry.approval_status.replaceAll("_", " ")}
                       </span>
+                      {entry.review_note && (
+                        <div className="muted" style={{ fontSize: "0.78rem", marginTop: 4 }}>
+                          {entry.review_note}
+                        </div>
+                      )}
                     </td>
                     {canManage && (
                       <td>
-                        {entry.approval_status === "submitted" ? (
-                          <button
-                            className="btn"
-                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                            type="button"
-                            disabled={busyId === entry.id}
-                            onClick={() => handleApprove(entry.id)}
-                          >
-                            Approve
-                          </button>
+                        {entry.approval_status === "submitted" || entry.approval_status === "needs_correction" ? (
+                          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 210 }}>
+                            <input
+                              style={{ padding: "5px 8px", border: "1px solid var(--border)", borderRadius: 6 }}
+                              aria-label="Review note"
+                              value={notes[entry.id] || ""}
+                              onChange={(e) => setNotes((prev) => ({ ...prev, [entry.id]: e.target.value }))}
+                            />
+                            <div className="row" style={{ gap: 6 }}>
+                              <button
+                                className="btn"
+                                style={{ padding: "5px 9px", fontSize: "0.8rem" }}
+                                type="button"
+                                disabled={busyId === entry.id}
+                                onClick={() => handleReview(entry.id, "approved")}
+                              >
+                                Approve
+                              </button>
+                              <button
+                                className="btn btn-secondary"
+                                style={{ padding: "5px 9px", fontSize: "0.8rem" }}
+                                type="button"
+                                disabled={busyId === entry.id}
+                                onClick={() => handleReview(entry.id, "needs_correction")}
+                              >
+                                Fix
+                              </button>
+                              <button
+                                className="btn btn-danger"
+                                type="button"
+                                disabled={busyId === entry.id}
+                                onClick={() => handleReview(entry.id, "rejected")}
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          </div>
                         ) : (
-                          <span className="muted">-</span>
+                          <span className="muted">Finalized</span>
                         )}
                       </td>
                     )}

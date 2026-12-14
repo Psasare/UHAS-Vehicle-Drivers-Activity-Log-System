@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -29,6 +29,13 @@ export function DepartmentsManager({
   const [departments, setDepartments] = useState(initialDepartments);
   const [filter, setFilter] = useState<"all" | "department" | "unit" | "directorate" | "institute">("all");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editOrgType, setEditOrgType] = useState("department");
+  const [editCode, setEditCode] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   async function refreshDepartments() {
     const res = await fetch("/api/v1/departments");
@@ -39,14 +46,54 @@ export function DepartmentsManager({
     router.refresh();
   }
 
+  function startEdit(dept: DepartmentItem) {
+    setError(null);
+    setNotice(null);
+    setEditingId(dept.id);
+    setEditName(dept.name);
+    setEditOrgType(dept.org_type);
+    setEditCode(dept.code || "");
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingId) return;
+    setError(null);
+    setNotice(null);
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`/api/v1/departments/${editingId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName.trim(),
+          org_type: editOrgType,
+          code: editCode.trim() || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not update entry.");
+        return;
+      }
+      setEditingId(null);
+      setNotice("Unit details updated.");
+      await refreshDepartments();
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function handleArchive(id: string) {
     setError(null);
+    setNotice(null);
     const res = await fetch(`/api/v1/departments/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const data = await res.json();
       setError(data.error || "Could not archive entry.");
       return;
     }
+    if (editingId === id) setEditingId(null);
     await refreshDepartments();
   }
 
@@ -92,6 +139,7 @@ export function DepartmentsManager({
       </div>
 
       {error && <p className="error">{error}</p>}
+      {notice && <p style={{ color: "var(--uhas-emerald-600)", fontWeight: 600 }}>{notice}</p>}
 
       {visible.length === 0 ? (
         <div style={{ padding: "12px 0" }}>
@@ -117,22 +165,86 @@ export function DepartmentsManager({
             </thead>
             <tbody>
               {visible.map((d) => (
-                <tr key={d.id}>
-                  <td>
-                    <strong>{d.name}</strong>
-                  </td>
-                  <td>
-                    <span className="badge">{TYPE_LABELS[d.org_type] || d.org_type}</span>
-                  </td>
-                  <td>{d.code ? <code>{d.code}</code> : <span className="muted">-</span>}</td>
-                  {canManage && (
+                <Fragment key={d.id}>
+                  <tr>
                     <td>
-                      <button className="btn btn-danger" type="button" onClick={() => handleArchive(d.id)}>
-                        Archive
-                      </button>
+                      <strong>{d.name}</strong>
                     </td>
+                    <td>
+                      <span className="badge">{TYPE_LABELS[d.org_type] || d.org_type}</span>
+                    </td>
+                    <td>{d.code ? <code>{d.code}</code> : <span className="muted">None</span>}</td>
+                    {canManage && (
+                      <td>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button
+                            className="btn btn-secondary"
+                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
+                            type="button"
+                            onClick={() => (editingId === d.id ? setEditingId(null) : startEdit(d))}
+                          >
+                            {editingId === d.id ? "Close" : "Edit"}
+                          </button>
+                          <button className="btn btn-danger" type="button" onClick={() => handleArchive(d.id)}>
+                            Archive
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                  {editingId === d.id && (
+                    <tr>
+                      <td colSpan={4} style={{ background: "#f7faf8", padding: "14px 16px" }}>
+                        <form onSubmit={handleSaveEdit}>
+                          <div className="form-grid" style={{ marginBottom: 10 }}>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label htmlFor={`dept-name-${d.id}`}>Name</label>
+                              <input
+                                id={`dept-name-${d.id}`}
+                                required
+                                value={editName}
+                                onChange={(e) => setEditName(e.target.value)}
+                              />
+                            </div>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label htmlFor={`dept-type-${d.id}`}>Category</label>
+                              <select
+                                id={`dept-type-${d.id}`}
+                                value={editOrgType}
+                                onChange={(e) => setEditOrgType(e.target.value)}
+                              >
+                                <option value="department">Department</option>
+                                <option value="unit">Unit</option>
+                                <option value="directorate">Directorate</option>
+                                <option value="institute">Institute</option>
+                              </select>
+                            </div>
+                            <div className="field" style={{ marginBottom: 0 }}>
+                              <label htmlFor={`dept-code-${d.id}`}>Short Code</label>
+                              <input
+                                id={`dept-code-${d.id}`}
+                                value={editCode}
+                                onChange={(e) => setEditCode(e.target.value)}
+                              />
+                            </div>
+                          </div>
+                          <div className="row" style={{ gap: 8 }}>
+                            <button className="btn" type="submit" disabled={savingEdit}>
+                              {savingEdit ? "Saving..." : "Save changes"}
+                            </button>
+                            <button
+                              className="btn btn-secondary"
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
                   )}
-                </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

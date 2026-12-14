@@ -496,8 +496,14 @@ export async function reviewFuelEntry(params: {
         action: `FUEL_${params.decision.toUpperCase()}`,
         entityType: "fuel_entry",
         entityId: existing.id,
-        beforeData: { approval_status: existing.approval_status },
-        afterData: { approval_status: params.decision, review_note: params.reviewNote ?? null },
+        beforeData: {
+          approval_status: existing.approval_status,
+          review_note: existing.review_note ?? null,
+        },
+        afterData: {
+          approval_status: params.decision,
+          review_note: params.reviewNote?.trim() ?? null,
+        },
         request: params.request,
       },
       client

@@ -15,6 +15,20 @@ export interface AdminAnomalyItem {
   created_at: string;
 }
 
+function formatDetailKey(key: string): string {
+  return key
+    .split("_")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+function formatDetailValue(val: unknown): string {
+  if (val === null || val === undefined) return "None";
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  if (typeof val === "object") return JSON.stringify(val);
+  return String(val);
+}
+
 export function AnomaliesManager({
   initialAnomalies,
   canManage,
@@ -75,59 +89,89 @@ export function AnomaliesManager({
                 </td>
               </tr>
             ) : (
-              anomalies.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <span className={a.severity === "high" ? "badge badge-warn" : "badge badge-muted"}>
-                      {a.flag_type.replaceAll("_", " ")}
-                    </span>
-                    <div className="muted" style={{ fontSize: "0.78rem" }}>
-                      severity: {a.severity}
-                    </div>
-                  </td>
-                  <td>
-                    <strong>{a.vehicle_registration}</strong>
-                    <div className="muted" style={{ fontSize: "0.78rem" }}>
-                      {a.driver_name || "-"}
-                    </div>
-                  </td>
-                  <td>
-                    <code style={{ fontSize: "0.78rem" }}>{JSON.stringify(a.details_json)}</code>
-                    {a.driver_explanation && (
-                      <div style={{ marginTop: 4, fontSize: "0.85rem" }}>
-                        <strong>Driver note:</strong> {a.driver_explanation}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <span className={a.status === "open" ? "badge badge-warn" : "badge"}>{a.status}</span>
-                  </td>
-                  {canManage && (
+              anomalies.map((a) => {
+                const detailEntries =
+                  a.details_json && typeof a.details_json === "object"
+                    ? Object.entries(a.details_json)
+                    : [];
+
+                return (
+                  <tr key={a.id}>
                     <td>
-                      <div className="row" style={{ gap: 6 }}>
-                        <button
-                          className="btn"
-                          style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                          type="button"
-                          disabled={busyId === a.id}
-                          onClick={() => handleStatus(a.id, "resolved")}
-                        >
-                          Resolve
-                        </button>
-                        <button
-                          className="btn btn-secondary"
-                          style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                          type="button"
-                          disabled={busyId === a.id}
-                          onClick={() => handleStatus(a.id, "dismissed")}
-                        >
-                          Dismiss
-                        </button>
+                      <span className={a.severity === "high" ? "badge badge-warn" : "badge badge-muted"}>
+                        {a.flag_type.replaceAll("_", " ")}
+                      </span>
+                      <div className="muted" style={{ fontSize: "0.78rem" }}>
+                        Severity: {a.severity}
                       </div>
                     </td>
-                  )}
-                </tr>
-              ))
+                    <td>
+                      <strong>{a.vehicle_registration}</strong>
+                      <div className="muted" style={{ fontSize: "0.78rem" }}>
+                        {a.driver_name || "Unassigned"}
+                      </div>
+                    </td>
+                    <td>
+                      {detailEntries.length > 0 ? (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {detailEntries.map(([k, v]) => (
+                            <span key={k} className="badge badge-muted" style={{ fontSize: "0.74rem" }}>
+                              {formatDetailKey(k)}: {formatDetailValue(v)}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted">No additional metrics</span>
+                      )}
+                      {a.driver_explanation && (
+                        <div style={{ marginTop: 6, fontSize: "0.85rem" }}>
+                          <strong>Driver note:</strong> {a.driver_explanation}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <span className={a.status === "open" ? "badge badge-warn" : "badge"}>
+                        {a.status}
+                      </span>
+                    </td>
+                    {canManage && (
+                      <td>
+                        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                          {a.status === "open" && (
+                            <button
+                              className="btn btn-secondary"
+                              style={{ padding: "5px 9px", fontSize: "0.8rem" }}
+                              type="button"
+                              disabled={busyId === a.id}
+                              onClick={() => handleStatus(a.id, "acknowledged")}
+                            >
+                              Acknowledge
+                            </button>
+                          )}
+                          <button
+                            className="btn"
+                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
+                            type="button"
+                            disabled={busyId === a.id || a.status === "resolved"}
+                            onClick={() => handleStatus(a.id, "resolved")}
+                          >
+                            Resolve
+                          </button>
+                          <button
+                            className="btn btn-secondary"
+                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
+                            type="button"
+                            disabled={busyId === a.id || a.status === "dismissed"}
+                            onClick={() => handleStatus(a.id, "dismissed")}
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
