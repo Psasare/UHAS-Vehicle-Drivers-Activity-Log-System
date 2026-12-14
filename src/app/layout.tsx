@@ -4,10 +4,35 @@ import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
 const montserrat = localFont({
-  src: "./fonts/montserrat-latin-wght-normal.woff2",
+  src: [
+    {
+      path: "./fonts/montserrat-latin-wght-normal.woff2",
+      weight: "100 900",
+      style: "normal",
+    },
+    {
+      path: "./fonts/montserrat-latin-wght-italic.woff2",
+      weight: "100 900",
+      style: "italic",
+    },
+  ],
+  variable: "--font-montserrat",
+  display: "swap",
+});
+
+const inter = localFont({
+  src: "./fonts/inter-latin-wght-normal.woff2",
   weight: "100 900",
   style: "normal",
-  variable: "--font-montserrat",
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin-wght-normal.woff2",
+  weight: "100 800",
+  style: "normal",
+  variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
@@ -32,7 +57,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={montserrat.variable}>
+    <html lang="en" className={`${montserrat.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <body>
         <PwaRegister />
         {children}
