@@ -40,6 +40,7 @@ export async function GET() {
        u.phone_number,
        u.email,
        u.full_name,
+       u.gender,
        u.role,
        u.department_id,
        d.name AS department_name,

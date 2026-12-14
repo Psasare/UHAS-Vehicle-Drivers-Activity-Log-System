@@ -25,6 +25,7 @@ export default async function AdminDriversPage() {
          u.phone_number,
          u.email,
          u.full_name,
+         u.gender,
          u.department_id,
          d.name AS department_name,
          u.account_status,

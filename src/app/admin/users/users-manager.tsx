@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { UserRole } from "@/lib/auth/rbac";
 import { ROLE_LABELS } from "@/lib/auth/roles";
@@ -12,12 +13,15 @@ export interface AdminUserItem {
   phone_number: string | null;
   email: string | null;
   full_name: string;
+  gender: string | null;
   role: UserRole;
   department_id: string | null;
   department_name: string | null;
   account_status: string;
   is_disabled: boolean;
   license_number: string | null;
+  license_class: string | null;
+  license_expiry_date: string | null;
   created_at: string;
 }
 
@@ -50,6 +54,7 @@ export function UsersManager({
   const [roleFilter, setRoleFilter] = useState<"all" | "admins" | "drivers" | "oversight">("all");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [createdBanner, setCreatedBanner] = useState<{
     fullName: string;
     email: string;
@@ -57,6 +62,7 @@ export function UsersManager({
     role: UserRole;
   } | null>(null);
 
+  // Create account form state
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,6 +73,19 @@ export function UsersManager({
   const [licenseNumber, setLicenseNumber] = useState("");
   const [licenseClass, setLicenseClass] = useState("");
   const [licenseExpiryDate, setLicenseExpiryDate] = useState("");
+
+  // Edit user/driver personal details state
+  const [editingUser, setEditingUser] = useState<AdminUserItem | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editStaffId, setEditStaffId] = useState("");
+  const [editGender, setEditGender] = useState("");
+  const [editDeptId, setEditDeptId] = useState("");
+  const [editStatus, setEditStatus] = useState("active");
+  const [editLicNumber, setEditLicNumber] = useState("");
+  const [editLicClass, setEditLicClass] = useState("");
+  const [editLicExpiry, setEditLicExpiry] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const isSystemAdmin = currentUserRole === "it_admin";
   const assignableRoles: UserRole[] = isSystemAdmin
@@ -82,9 +101,66 @@ export function UsersManager({
     router.refresh();
   }
 
+  function startEditUser(u: AdminUserItem) {
+    setError(null);
+    setNotice(null);
+    setEditingUser(u);
+    setEditFullName(u.full_name || "");
+    setEditPhone(u.phone_number || "");
+    setEditStaffId(u.staff_id || "");
+    setEditGender(u.gender || "");
+    setEditDeptId(u.department_id || "");
+    setEditStatus(u.account_status || "active");
+    setEditLicNumber(u.license_number || "");
+    setEditLicClass(u.license_class || "");
+    setEditLicExpiry(u.license_expiry_date ? u.license_expiry_date.slice(0, 10) : "");
+  }
+
+  async function handleSaveEditUser(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingUser) return;
+    setError(null);
+    setNotice(null);
+    setSavingEdit(true);
+
+    try {
+      const res = await fetch(`/api/v1/users/${editingUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: editFullName.trim(),
+          phone_number: editPhone.trim() || null,
+          staff_id: editStaffId.trim() || null,
+          gender: editGender || null,
+          department_id: editDeptId || null,
+          account_status: editStatus,
+          ...(editingUser.role === "driver"
+            ? {
+                license_number: editLicNumber.trim() || null,
+                license_class: editLicClass.trim() || null,
+                license_expiry_date: editLicExpiry || null,
+              }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not update personal details.");
+        return;
+      }
+
+      setNotice(`Updated personal details for ${editFullName.trim()}.`);
+      setEditingUser(null);
+      await refreshUsers();
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setCreatedBanner(null);
     setSaving(true);
 
@@ -133,6 +209,7 @@ export function UsersManager({
 
   async function handleToggleDisable(user: AdminUserItem) {
     setError(null);
+    setNotice(null);
     const res = await fetch(`/api/v1/users/${user.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -148,6 +225,7 @@ export function UsersManager({
 
   async function handleRoleChange(user: AdminUserItem, nextRole: UserRole) {
     setError(null);
+    setNotice(null);
     const res = await fetch(`/api/v1/users/${user.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -170,6 +248,108 @@ export function UsersManager({
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      {editingUser && (
+        <div className="card" style={{ borderColor: "var(--accent-primary)" }}>
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+            <div>
+              <h2 style={{ margin: "0 0 4px" }}>
+                Edit personal details: {editingUser.full_name} ({ROLE_LABELS[editingUser.role]})
+              </h2>
+              <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
+                Update name, contact details, staff ID, gender, department, and status.
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)}>
+              Cancel
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveEditUser}>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="eu-name">Full Name</label>
+                <input
+                  id="eu-name"
+                  required
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="eu-phone">Phone Number</label>
+                <input id="eu-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="eu-staff">Staff ID</label>
+                <input id="eu-staff" value={editStaffId} onChange={(e) => setEditStaffId(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="eu-gender">Gender</label>
+                <select id="eu-gender" value={editGender} onChange={(e) => setEditGender(e.target.value)}>
+                  <option value="">Not specified</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                  <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="eu-dept">Department / Unit</label>
+                <select id="eu-dept" value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
+                  <option value="">Unassigned</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.org_type})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="eu-status">Account Status</label>
+                <select id="eu-status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
+                  <option value="active">Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+              </div>
+
+              {editingUser.role === "driver" && (
+                <>
+                  <div className="field">
+                    <label htmlFor="eu-lic">License Number</label>
+                    <input id="eu-lic" value={editLicNumber} onChange={(e) => setEditLicNumber(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="eu-lic-class">License Class</label>
+                    <input id="eu-lic-class" value={editLicClass} onChange={(e) => setEditLicClass(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="eu-lic-exp">License Expiry</label>
+                    <input
+                      id="eu-lic-exp"
+                      type="date"
+                      value={editLicExpiry}
+                      onChange={(e) => setEditLicExpiry(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {error && <p className="error">{error}</p>}
+
+            <div className="row" style={{ gap: 10 }}>
+              <button className="btn" type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save personal details"}
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
           <div>
@@ -296,7 +476,7 @@ export function UsersManager({
             )}
           </div>
 
-          {error && <p className="error">{error}</p>}
+          {error && !editingUser && <p className="error">{error}</p>}
 
           {createdBanner && (
             <div className="card status-banner-ok" style={{ padding: "14px 16px", marginTop: 8 }}>
@@ -318,6 +498,12 @@ export function UsersManager({
           </button>
         </form>
       </div>
+
+      {notice && (
+        <div className="card status-banner-ok" style={{ padding: "12px 16px" }}>
+          <strong style={{ color: "var(--uhas-forest-900)" }}>{notice}</strong>
+        </div>
+      )}
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
@@ -360,11 +546,15 @@ export function UsersManager({
                 const canModifyTarget =
                   !isSelf && (isSystemAdmin || (u.role !== "it_admin" && u.role !== "fleet_officer"));
                 return (
-                  <tr key={u.id}>
+                  <tr
+                    key={u.id}
+                    style={editingUser?.id === u.id ? { background: "var(--bg-surface-subtle)" } : undefined}
+                  >
                     <td>
                       <strong>{u.full_name}</strong>
                       <div className="muted" style={{ fontSize: "0.82rem" }}>
                         {u.email || "-"}
+                        {u.phone_number ? ` · ${u.phone_number}` : ""}
                         {u.staff_id ? ` · ${u.staff_id}` : ""}
                       </div>
                     </td>
@@ -393,18 +583,36 @@ export function UsersManager({
                       </span>
                     </td>
                     <td>
-                      {canModifyTarget ? (
-                        <button
-                          type="button"
+                      {isSelf ? (
+                        <Link
+                          href="/profile"
                           className="btn btn-secondary"
                           style={{ padding: "5px 10px", fontSize: "0.8rem" }}
-                          onClick={() => handleToggleDisable(u)}
                         >
-                          {u.is_disabled ? "Enable" : "Disable"}
-                        </button>
+                          Edit my profile
+                        </Link>
+                      ) : canModifyTarget ? (
+                        <div className="row" style={{ gap: 6 }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+                            onClick={() => startEditUser(u)}
+                          >
+                            Edit details
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+                            onClick={() => handleToggleDisable(u)}
+                          >
+                            {u.is_disabled ? "Enable" : "Disable"}
+                          </button>
+                        </div>
                       ) : (
                         <span className="muted" style={{ fontSize: "0.8rem" }}>
-                          {isSelf ? "Current session" : "Admin only"}
+                          IT Admin only
                         </span>
                       )}
                     </td>

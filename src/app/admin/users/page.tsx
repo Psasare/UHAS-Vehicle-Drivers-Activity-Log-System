@@ -22,12 +22,15 @@ export default async function AdminUsersPage() {
          u.phone_number,
          u.email,
          u.full_name,
+         u.gender,
          u.role,
          u.department_id,
          d.name AS department_name,
          u.account_status,
          u.is_disabled,
          dp.license_number,
+         dp.license_class,
+         dp.license_expiry_date::text,
          u.created_at::text
        FROM public.users u
        LEFT JOIN public.departments d ON d.id = u.department_id AND d.archived_at IS NULL

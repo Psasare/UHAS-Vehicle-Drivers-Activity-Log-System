@@ -9,7 +9,7 @@ import {
   type UserRole,
 } from "@/lib/auth/rbac";
 import { revokeNeonAuthSessions } from "@/lib/auth/provision";
-import { isUuid, optionalString } from "@/lib/validation";
+import { isUuid, optionalDateString, optionalString } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,7 @@ const ALL_ROLES = new Set<UserRole>([
   "it_admin",
 ]);
 
+const GENDERS = new Set(["male", "female", "other", "prefer_not_to_say"]);
 const ACCOUNT_STATUSES = new Set(["active", "on_leave", "suspended"]);
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -34,13 +35,30 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   }
 
   const body = await request.json().catch(() => null);
-  const fullName = optionalString(body?.full_name);
-  const role = optionalString(body?.role) as UserRole | null;
-  const hasDepartmentField = body && Object.prototype.hasOwnProperty.call(body, "department_id");
-  const departmentId = hasDepartmentField ? optionalString(body?.department_id) : undefined;
-  const accountStatus = optionalString(body?.account_status);
-  const isDisabled = typeof body?.is_disabled === "boolean" ? body.is_disabled : null;
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
 
+  const has = (key: string) => Object.prototype.hasOwnProperty.call(body, key);
+
+  const fullName = optionalString(body.full_name);
+  const phoneNumber = optionalString(body.phone_number);
+  const staffId = optionalString(body.staff_id)?.toUpperCase() ?? null;
+  const gender = optionalString(body.gender);
+  const role = optionalString(body.role) as UserRole | null;
+  const departmentId = optionalString(body.department_id);
+  const accountStatus = optionalString(body.account_status);
+  const isDisabled = typeof body.is_disabled === "boolean" ? body.is_disabled : null;
+  const licenseNumber = optionalString(body.license_number)?.toUpperCase() ?? null;
+  const licenseClass = optionalString(body.license_class)?.toUpperCase() ?? null;
+  const licenseExpiryDate = optionalDateString(body.license_expiry_date);
+
+  if (has("full_name") && !fullName) {
+    return NextResponse.json({ error: "Full name cannot be empty." }, { status: 400 });
+  }
+  if (gender && !GENDERS.has(gender)) {
+    return NextResponse.json({ error: "Invalid gender value." }, { status: 400 });
+  }
   if (role && !ALL_ROLES.has(role)) {
     return NextResponse.json({ error: "Invalid role." }, { status: 400 });
   }
@@ -66,20 +84,29 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         auth_user_id: string | null;
         full_name: string;
         email: string | null;
+        phone_number: string | null;
+        staff_id: string | null;
+        gender: string | null;
         role: UserRole;
         department_id: string | null;
         account_status: string;
         is_disabled: boolean;
+        license_number: string | null;
+        license_class: string | null;
+        license_expiry_date: string | null;
       }>(
-        `SELECT id, auth_user_id, full_name, email, role, department_id, account_status, is_disabled
-         FROM public.users
-         WHERE id = $1 AND archived_at IS NULL`,
+        `SELECT u.id, u.auth_user_id, u.full_name, u.email, u.phone_number, u.staff_id, u.gender,
+                u.role, u.department_id, u.account_status, u.is_disabled,
+                dp.license_number, dp.license_class, dp.license_expiry_date::text
+         FROM public.users u
+         LEFT JOIN public.driver_profiles dp ON dp.user_id = u.id
+         WHERE u.id = $1 AND u.archived_at IS NULL`,
         [id]
       );
       if (!existing.rows[0]) return { kind: "not_found" as const };
 
       const target = existing.rows[0];
-      if (actor.role !== "it_admin") {
+      if (actor.role !== "it_admin" && id !== actor.id) {
         if (target.role === "it_admin" || target.role === "fleet_officer") {
           return { kind: "forbidden" as const };
         }
@@ -88,22 +115,57 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         }
       }
 
-      const nextDepartmentId = hasDepartmentField ? departmentId ?? null : target.department_id;
+      const nextFullName = has("full_name") ? fullName! : target.full_name;
+      const nextPhone = has("phone_number") ? phoneNumber : target.phone_number;
+      const nextStaffId = has("staff_id") ? staffId : target.staff_id;
+      const nextGender = has("gender") ? gender : target.gender;
+      const nextRole = role ?? target.role;
+      const nextDepartmentId = has("department_id") ? departmentId : target.department_id;
       const nextDisabled = isDisabled ?? target.is_disabled;
       const nextStatus = accountStatus ?? (nextDisabled ? "suspended" : "active");
 
       const { rows } = await client.query(
         `UPDATE public.users
-         SET full_name = COALESCE($2, full_name),
-             role = COALESCE($3, role),
-             department_id = $4,
-             account_status = $5,
-             is_disabled = $6,
+         SET full_name = $2,
+             phone_number = $3,
+             staff_id = $4,
+             gender = $5,
+             role = $6,
+             department_id = $7,
+             account_status = $8,
+             is_disabled = $9,
              updated_at = NOW()
          WHERE id = $1 AND archived_at IS NULL
-         RETURNING id, auth_user_id, staff_id, phone_number, email, full_name, role, department_id, account_status, is_disabled`,
-        [id, fullName, role, nextDepartmentId, nextStatus, nextDisabled]
+         RETURNING id, auth_user_id, staff_id, phone_number, email, full_name, gender, role, department_id, account_status, is_disabled`,
+        [id, nextFullName, nextPhone, nextStaffId, nextGender, nextRole, nextDepartmentId, nextStatus, nextDisabled]
       );
+
+      if (target.auth_user_id && nextFullName !== target.full_name) {
+        await client.query(`UPDATE neon_auth."user" SET name = $2 WHERE id = $1`, [
+          target.auth_user_id,
+          nextFullName,
+        ]);
+      }
+
+      if (nextRole === "driver" && (licenseNumber || licenseClass || licenseExpiryDate)) {
+        if (target.license_number) {
+          await client.query(
+            `UPDATE public.driver_profiles
+             SET license_number = COALESCE($2, license_number),
+                 license_class = COALESCE($3, license_class),
+                 license_expiry_date = COALESCE($4, license_expiry_date),
+                 updated_at = NOW()
+             WHERE user_id = $1`,
+            [id, licenseNumber, licenseClass, licenseExpiryDate]
+          );
+        } else if (licenseNumber && licenseClass && licenseExpiryDate) {
+          await client.query(
+            `INSERT INTO public.driver_profiles (user_id, license_number, license_class, license_expiry_date)
+             VALUES ($1, $2, $3, $4)`,
+            [id, licenseNumber, licenseClass, licenseExpiryDate]
+          );
+        }
+      }
 
       if (nextDisabled && target.auth_user_id) {
         authUserToRevoke = target.auth_user_id;
@@ -117,12 +179,20 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           entityType: "user",
           entityId: id,
           beforeData: {
+            full_name: target.full_name,
+            phone_number: target.phone_number,
+            staff_id: target.staff_id,
+            gender: target.gender,
             role: target.role,
             department_id: target.department_id,
             account_status: target.account_status,
             is_disabled: target.is_disabled,
           },
           afterData: {
+            full_name: rows[0].full_name,
+            phone_number: rows[0].phone_number,
+            staff_id: rows[0].staff_id,
+            gender: rows[0].gender,
             role: rows[0].role,
             department_id: rows[0].department_id,
             account_status: rows[0].account_status,
@@ -153,7 +223,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ user: updated.user });
   } catch (err) {
     if (isPgUniqueViolation(err)) {
-      return NextResponse.json({ error: "Duplicate value conflicts with another user." }, { status: 409 });
+      return NextResponse.json(
+        { error: "That phone number, staff ID, or license number is already assigned to another account." },
+        { status: 409 }
+      );
     }
     if (isPgForeignKeyViolation(err)) {
       return NextResponse.json({ error: "Selected department does not exist." }, { status: 400 });

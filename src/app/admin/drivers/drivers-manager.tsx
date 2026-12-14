@@ -9,6 +9,7 @@ export interface DriverItem {
   phone_number: string | null;
   email: string | null;
   full_name: string;
+  gender: string | null;
   department_id: string | null;
   department_name: string | null;
   account_status: string;
@@ -30,16 +31,33 @@ export function DriversManager({
   const router = useRouter();
   const [drivers, setDrivers] = useState(initialDrivers);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Create form state
   const [fullName, setFullName] = useState("");
   const [staffId, setStaffId] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
+  const [gender, setGender] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [licenseClass, setLicenseClass] = useState("C");
   const [licenseExpiry, setLicenseExpiry] = useState("");
+
+  // Edit driver personal details state
+  const [editingDriver, setEditingDriver] = useState<DriverItem | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editStaffId, setEditStaffId] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editGender, setEditGender] = useState("");
+  const [editDeptId, setEditDeptId] = useState("");
+  const [editStatus, setEditStatus] = useState("active");
+  const [editLicNumber, setEditLicNumber] = useState("");
+  const [editLicClass, setEditLicClass] = useState("");
+  const [editLicExpiry, setEditLicExpiry] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   async function refreshDrivers() {
     const res = await fetch("/api/v1/drivers");
@@ -50,9 +68,63 @@ export function DriversManager({
     router.refresh();
   }
 
+  function startEditDriver(d: DriverItem) {
+    setError(null);
+    setNotice(null);
+    setEditingDriver(d);
+    setEditName(d.full_name || "");
+    setEditStaffId(d.staff_id || "");
+    setEditPhone(d.phone_number || "");
+    setEditEmail(d.email || "");
+    setEditGender(d.gender || "");
+    setEditDeptId(d.department_id || "");
+    setEditStatus(d.account_status || "active");
+    setEditLicNumber(d.license_number || "");
+    setEditLicClass(d.license_class || "");
+    setEditLicExpiry(d.license_expiry_date ? d.license_expiry_date.slice(0, 10) : "");
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDriver) return;
+    setError(null);
+    setNotice(null);
+    setSavingEdit(true);
+
+    try {
+      const res = await fetch(`/api/v1/drivers/${editingDriver.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: editName.trim(),
+          staff_id: editStaffId.trim() || null,
+          phone_number: editPhone.trim() || null,
+          email: editEmail.trim().toLowerCase() || null,
+          gender: editGender || null,
+          department_id: editDeptId || null,
+          account_status: editStatus,
+          license_number: editLicNumber.trim() || null,
+          license_class: editLicClass.trim() || null,
+          license_expiry_date: editLicExpiry || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not update driver details.");
+        return;
+      }
+      setNotice(`Updated personal details for ${editName.trim()}.`);
+      setEditingDriver(null);
+      await refreshDrivers();
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setSaving(true);
     try {
       const res = await fetch("/api/v1/drivers", {
@@ -63,6 +135,7 @@ export function DriversManager({
           staff_id: staffId || null,
           phone_number: phoneNumber,
           email: email || null,
+          gender: gender || null,
           department_id: departmentId || null,
           license_number: licenseNumber,
           license_class: licenseClass,
@@ -78,8 +151,10 @@ export function DriversManager({
       setStaffId("");
       setPhoneNumber("");
       setEmail("");
+      setGender("");
       setLicenseNumber("");
       setLicenseExpiry("");
+      setNotice("Driver profile saved.");
       await refreshDrivers();
     } finally {
       setSaving(false);
@@ -88,51 +163,65 @@ export function DriversManager({
 
   async function handleArchive(id: string, name: string) {
     setError(null);
+    setNotice(null);
     const res = await fetch(`/api/v1/drivers/${id}`, { method: "DELETE" });
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || `Could not archive ${name}.`);
       return;
     }
+    if (editingDriver?.id === id) setEditingDriver(null);
+    setNotice(`Archived driver ${name}.`);
     await refreshDrivers();
   }
 
   return (
     <>
-      {canManage && (
-        <details className="disclosure">
-          <summary>
-            <span>Register new driver</span>
-            <span className="badge">Add</span>
-          </summary>
-          <div className="disclosure-body">
-          <form onSubmit={handleCreate}>
+      {canManage && editingDriver && (
+        <div className="card" style={{ borderColor: "var(--accent-primary)" }}>
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+            <div>
+              <h2 style={{ margin: "0 0 4px" }}>Edit personal details: {editingDriver.full_name}</h2>
+              <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
+                Update contact details, staff ID, gender, department assignment, status, and license record.
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditingDriver(null)}>
+              Cancel
+            </button>
+          </div>
+
+          <form onSubmit={handleSaveEdit}>
             <div className="form-grid">
               <div className="field">
-                <label htmlFor="d-name">Full Name</label>
-                <input id="d-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <label htmlFor="ed-name">Full Name</label>
+                <input id="ed-name" required value={editName} onChange={(e) => setEditName(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="d-staff">Staff ID</label>
-                <input id="d-staff" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
+                <label htmlFor="ed-staff">Staff ID</label>
+                <input id="ed-staff" value={editStaffId} onChange={(e) => setEditStaffId(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="d-phone">Phone Number</label>
-                <input
-                  id="d-phone"
-                  required
-                  placeholder="0240000000"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                />
+                <label htmlFor="ed-phone">Phone Number</label>
+                <input id="ed-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="d-email">Email (optional)</label>
-                <input id="d-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <label htmlFor="ed-email">Email</label>
+                <input id="ed-email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="d-dept">Department / Unit</label>
-                <select id="d-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                <label htmlFor="ed-gender">Gender</label>
+                <select id="ed-gender" value={editGender} onChange={(e) => setEditGender(e.target.value)}>
+                  <option value="">Not specified</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                  <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="ed-dept">Department / Unit</label>
+                <select id="ed-dept" value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
                   <option value="">Unassigned</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -142,31 +231,135 @@ export function DriversManager({
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="d-lic">License Number</label>
-                <input id="d-lic" required value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} />
+                <label htmlFor="ed-status">Account Status</label>
+                <select id="ed-status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
+                  <option value="active">Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="suspended">Suspended</option>
+                </select>
               </div>
               <div className="field">
-                <label htmlFor="d-class">License Class</label>
-                <input id="d-class" required value={licenseClass} onChange={(e) => setLicenseClass(e.target.value)} />
+                <label htmlFor="ed-lic">License Number</label>
+                <input id="ed-lic" value={editLicNumber} onChange={(e) => setEditLicNumber(e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="d-exp">License Expiry</label>
+                <label htmlFor="ed-class">License Class</label>
+                <input id="ed-class" value={editLicClass} onChange={(e) => setEditLicClass(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="ed-exp">License Expiry</label>
                 <input
-                  id="d-exp"
+                  id="ed-exp"
                   type="date"
-                  required
-                  value={licenseExpiry}
-                  onChange={(e) => setLicenseExpiry(e.target.value)}
+                  value={editLicExpiry}
+                  onChange={(e) => setEditLicExpiry(e.target.value)}
                 />
               </div>
             </div>
+
             {error && <p className="error">{error}</p>}
-            <button className="btn" type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save driver"}
-            </button>
+
+            <div className="row" style={{ gap: 10 }}>
+              <button className="btn" type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save driver details"}
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingDriver(null)}>
+                Cancel
+              </button>
+            </div>
           </form>
+        </div>
+      )}
+
+      {canManage && (
+        <details className="disclosure">
+          <summary>
+            <span>Register new driver</span>
+            <span className="badge">Add</span>
+          </summary>
+          <div className="disclosure-body">
+            <form onSubmit={handleCreate}>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="d-name">Full Name</label>
+                  <input id="d-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-staff">Staff ID</label>
+                  <input id="d-staff" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-phone">Phone Number</label>
+                  <input
+                    id="d-phone"
+                    required
+                    placeholder="0240000000"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-email">Email (optional)</label>
+                  <input id="d-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-gender">Gender (optional)</label>
+                  <select id="d-gender" value={gender} onChange={(e) => setGender(e.target.value)}>
+                    <option value="">Not specified</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                    <option value="prefer_not_to_say">Prefer not to say</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="d-dept">Department / Unit</label>
+                  <select id="d-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+                    <option value="">Unassigned</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="d-lic">License Number</label>
+                  <input
+                    id="d-lic"
+                    required
+                    value={licenseNumber}
+                    onChange={(e) => setLicenseNumber(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-class">License Class</label>
+                  <input id="d-class" required value={licenseClass} onChange={(e) => setLicenseClass(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-exp">License Expiry</label>
+                  <input
+                    id="d-exp"
+                    type="date"
+                    required
+                    value={licenseExpiry}
+                    onChange={(e) => setLicenseExpiry(e.target.value)}
+                  />
+                </div>
+              </div>
+              {error && !editingDriver && <p className="error">{error}</p>}
+              <button className="btn" type="submit" disabled={saving}>
+                {saving ? "Saving..." : "Save driver"}
+              </button>
+            </form>
           </div>
         </details>
+      )}
+
+      {notice && (
+        <div className="card status-banner-ok" style={{ padding: "12px 16px" }}>
+          <strong style={{ color: "var(--uhas-forest-900)" }}>{notice}</strong>
+        </div>
       )}
 
       <div className="card">
@@ -181,7 +374,7 @@ export function DriversManager({
                 <th>License</th>
                 <th>Vehicle</th>
                 <th>Status</th>
-                {canManage && <th>Action</th>}
+                {canManage && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -193,11 +386,15 @@ export function DriversManager({
                 </tr>
               ) : (
                 drivers.map((d) => (
-                  <tr key={d.id}>
+                  <tr
+                    key={d.id}
+                    style={editingDriver?.id === d.id ? { background: "var(--bg-surface-subtle)" } : undefined}
+                  >
                     <td>
                       <strong>{d.full_name}</strong>
                       <div className="muted" style={{ fontSize: "0.78rem" }}>
                         {d.staff_id || "No staff ID"}
+                        {d.gender ? ` · ${d.gender.replaceAll("_", " ")}` : ""}
                       </div>
                     </td>
                     <td>
@@ -227,13 +424,23 @@ export function DriversManager({
                     </td>
                     {canManage && (
                       <td>
-                        <button
-                          className="btn btn-danger"
-                          type="button"
-                          onClick={() => handleArchive(d.id, d.full_name)}
-                        >
-                          Archive
-                        </button>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button
+                            className="btn btn-secondary"
+                            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+                            type="button"
+                            onClick={() => startEditDriver(d)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn btn-danger"
+                            type="button"
+                            onClick={() => handleArchive(d.id, d.full_name)}
+                          >
+                            Archive
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
