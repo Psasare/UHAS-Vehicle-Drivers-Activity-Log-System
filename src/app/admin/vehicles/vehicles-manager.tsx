@@ -53,11 +53,11 @@ export function VehiclesManager({
   const [vehicleType, setVehicleType] = useState("pickup_truck");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
-  const [modelYear, setModelYear] = useState("2022");
+  const [modelYear, setModelYear] = useState("");
   const [fuelType, setFuelType] = useState("diesel");
-  const [tankCapacity, setTankCapacity] = useState("80");
-  const [kmMin, setKmMin] = useState("7");
-  const [kmMax, setKmMax] = useState("11");
+  const [tankCapacity, setTankCapacity] = useState("");
+  const [kmMin, setKmMin] = useState("");
+  const [kmMax, setKmMax] = useState("");
   const [odometerKm, setOdometerKm] = useState("0");
   const [odometerStatus, setOdometerStatus] = useState("working");
   const [assignedDriverId, setAssignedDriverId] = useState("");

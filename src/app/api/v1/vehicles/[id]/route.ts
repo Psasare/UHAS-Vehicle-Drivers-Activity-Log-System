@@ -33,7 +33,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const modelYear = optionalNumber(body?.model_year);
   const fuelType = optionalString(body?.fuel_type);
   const tankCapacity = optionalNumber(body?.tank_capacity_litres);
+  const hasKmMinKey = body && Object.prototype.hasOwnProperty.call(body, "expected_km_per_litre_min");
   const kmPerLMin = optionalNumber(body?.expected_km_per_litre_min);
+  const hasKmMaxKey = body && Object.prototype.hasOwnProperty.call(body, "expected_km_per_litre_max");
   const kmPerLMax = optionalNumber(body?.expected_km_per_litre_max);
   const currentOdometer = optionalNumber(body?.current_odometer_km);
   const odometerStatus = optionalString(body?.odometer_status);
@@ -41,6 +43,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const assignedDriverId = hasDriverKey ? optionalString(body.assigned_driver_id) : undefined;
   const hasDeptKey = body && Object.prototype.hasOwnProperty.call(body, "assigned_department_id");
   const assignedDepartmentId = hasDeptKey ? optionalString(body.assigned_department_id) : undefined;
+  const hasNextServiceKey = body && Object.prototype.hasOwnProperty.call(body, "next_service_due_date");
   const nextServiceDueDate = optionalDateString(body?.next_service_due_date);
   const nextServiceDueKm = optionalNumber(body?.next_service_due_km);
   const insuranceExpiryDate = optionalDateString(body?.insurance_expiry_date);
@@ -77,13 +80,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
              model_year = COALESCE($7, model_year),
              fuel_type = COALESCE($8, fuel_type),
              tank_capacity_litres = COALESCE($9, tank_capacity_litres),
-             expected_km_per_litre_min = COALESCE($10, expected_km_per_litre_min),
-             expected_km_per_litre_max = COALESCE($11, expected_km_per_litre_max),
+             expected_km_per_litre_min = CASE WHEN $22::boolean THEN $10 ELSE expected_km_per_litre_min END,
+             expected_km_per_litre_max = CASE WHEN $23::boolean THEN $11 ELSE expected_km_per_litre_max END,
              current_odometer_km = COALESCE($12, current_odometer_km),
              odometer_status = COALESCE($13, odometer_status),
              assigned_driver_id = CASE WHEN $14::boolean THEN $15 ELSE assigned_driver_id END,
              assigned_department_id = CASE WHEN $16::boolean THEN $17 ELSE assigned_department_id END,
-             next_service_due_date = COALESCE($18, next_service_due_date),
+             next_service_due_date = CASE WHEN $24::boolean THEN $18 ELSE next_service_due_date END,
              next_service_due_km = COALESCE($19, next_service_due_km),
              insurance_expiry_date = COALESCE($20, insurance_expiry_date),
              roadworthiness_expiry_date = COALESCE($21, roadworthiness_expiry_date),
@@ -112,6 +115,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           nextServiceDueKm,
           insuranceExpiryDate,
           roadworthinessExpiryDate,
+          Boolean(hasKmMinKey),
+          Boolean(hasKmMaxKey),
+          Boolean(hasNextServiceKey),
         ]
       );
 

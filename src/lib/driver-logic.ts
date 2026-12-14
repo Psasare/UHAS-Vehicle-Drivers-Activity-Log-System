@@ -634,6 +634,7 @@ export async function endTrip(params: {
       id: string;
       driver_id: string;
       vehicle_id: string;
+      start_place_name: string;
       start_lat: number | null;
       start_lng: number | null;
       start_odometer_km: string;
@@ -641,7 +642,7 @@ export async function endTrip(params: {
       status: string;
       odometer_status: string;
     }>(
-      `SELECT t.id, t.driver_id, t.vehicle_id, t.start_lat, t.start_lng,
+      `SELECT t.id, t.driver_id, t.vehicle_id, t.start_place_name, t.start_lat, t.start_lng,
               t.start_odometer_km::text, t.notes, t.status, v.odometer_status
        FROM public.trips t
        JOIN public.vehicles v ON v.id = t.vehicle_id
