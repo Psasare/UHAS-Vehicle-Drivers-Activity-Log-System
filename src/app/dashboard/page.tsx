@@ -23,6 +23,8 @@ export default async function DashboardPage() {
       shifts: string;
       trips: string;
       fuel_entries: string;
+      pending_approvals: string;
+      open_anomalies: string;
       unread_alerts: string;
     }>(
       `SELECT
@@ -31,6 +33,11 @@ export default async function DashboardPage() {
          (SELECT COUNT(*)::text FROM public.daily_shifts WHERE archived_at IS NULL) AS shifts,
          (SELECT COUNT(*)::text FROM public.trips WHERE archived_at IS NULL) AS trips,
          (SELECT COUNT(*)::text FROM public.fuel_entries WHERE archived_at IS NULL) AS fuel_entries,
+         (
+           (SELECT COUNT(*) FROM public.fuel_entries WHERE approval_status IN ('submitted', 'needs_correction') AND archived_at IS NULL)
+           + (SELECT COUNT(*) FROM public.maintenance_entries WHERE approval_status IN ('submitted', 'needs_correction') AND archived_at IS NULL)
+         )::text AS pending_approvals,
+         (SELECT COUNT(*)::text FROM public.anomaly_flags WHERE status = 'open') AS open_anomalies,
          (SELECT COUNT(*)::text FROM public.alerts WHERE is_read = FALSE) AS unread_alerts`
     ),
     query<{ id: string; name: string; category: string }>(
@@ -77,24 +84,33 @@ export default async function DashboardPage() {
             </div>
 
             <div className="row">
-              <Link className="btn btn-hero-gold" href="/driver">
-                Open daily activity log
-              </Link>
-              <Link className="btn btn-hero-ghost" href="/driver/expenses">
-                Log vehicle expense
-              </Link>
-              <Link className="btn btn-hero-ghost" href="/driver/fuel">
-                Log fuel
-              </Link>
-              {(fleetUser.role === "supervisory_admin" ||
-                fleetUser.role === "it_admin" ||
-                fleetUser.role === "fleet_officer") && (
-                <Link className="btn btn-hero-ghost" href="/admin/users">
-                  Assign accounts
-                </Link>
-              )}
-              {fleetUser.role !== "driver" && (
+              {fleetUser.role === "driver" ? (
                 <>
+                  <Link className="btn btn-hero-gold" href="/driver">
+                    Open daily activity log
+                  </Link>
+                  <Link className="btn btn-hero-ghost" href="/driver/expenses">
+                    Log vehicle expense
+                  </Link>
+                  <Link className="btn btn-hero-ghost" href="/driver/fuel">
+                    Log fuel
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link className="btn btn-hero-gold" href="/admin">
+                    Open Fleet Admin
+                  </Link>
+                  {(fleetUser.role === "supervisory_admin" ||
+                    fleetUser.role === "it_admin" ||
+                    fleetUser.role === "fleet_officer") && (
+                    <Link className="btn btn-hero-ghost" href="/admin/users">
+                      Assign accounts
+                    </Link>
+                  )}
+                  <Link className="btn btn-hero-ghost" href="/admin/activities">
+                    Daily activities
+                  </Link>
                   <Link className="btn btn-hero-ghost" href="/admin/tracking">
                     Map tracking
                   </Link>
@@ -129,10 +145,20 @@ export default async function DashboardPage() {
             <div className="stat-value">{counts.fuel_entries}</div>
           </div>
           {fleetUser.role !== "driver" && (
-            <div className="card">
-              <div className="muted">Unread alerts</div>
-              <div className="stat-value">{counts.unread_alerts}</div>
-            </div>
+            <>
+              <div className="card">
+                <div className="muted">Pending approvals</div>
+                <div className="stat-value">{counts.pending_approvals}</div>
+              </div>
+              <div className="card">
+                <div className="muted">Open anomalies</div>
+                <div className="stat-value">{counts.open_anomalies}</div>
+              </div>
+              <div className="card">
+                <div className="muted">Unread alerts</div>
+                <div className="stat-value">{counts.unread_alerts}</div>
+              </div>
+            </>
           )}
         </section>
 
