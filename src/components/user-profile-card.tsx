@@ -69,12 +69,6 @@ export function UserProfileCard({
             )}
           </span>
         </button>
-
-        <span
-          className={isActive ? "profile-online-dot" : "profile-online-dot profile-online-dot-muted"}
-          title={`Status: ${profile.account_status}`}
-          aria-label={`Account status: ${profile.account_status}`}
-        />
       </div>
 
       <h2 className="profile-name">{profile.full_name}</h2>
