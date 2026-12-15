@@ -7,7 +7,7 @@ import {
   isPgUniqueViolation,
   requireRole,
 } from "@/lib/auth/rbac";
-import { revokeNeonAuthSessions } from "@/lib/auth/provision";
+import { revokeNeonAuthSessions, rollbackNeonAuthUser } from "@/lib/auth/provision";
 import { isUuid, optionalDateString, optionalString } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -217,42 +217,110 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
     return NextResponse.json({ error: "Invalid driver id." }, { status: 400 });
   }
 
-  let authUserToRevoke: string | null = null;
-  const archived = await withTransaction(async (client) => {
-    const { rows } = await client.query<{ id: string; auth_user_id: string | null; full_name: string; archived_at: string }>(
-      `UPDATE public.users
-       SET archived_at = NOW(), is_disabled = TRUE, updated_at = NOW()
+  let authUserToRemove: string | null = null;
+  const result = await withTransaction(async (client) => {
+    const existing = await client.query<{
+      id: string;
+      auth_user_id: string | null;
+      full_name: string;
+      email: string | null;
+      phone_number: string | null;
+      staff_id: string | null;
+      department_id: string | null;
+    }>(
+      `SELECT id, auth_user_id, full_name, email, phone_number, staff_id, department_id
+       FROM public.users
        WHERE id = $1 AND role = 'driver' AND archived_at IS NULL
-       RETURNING id, auth_user_id, full_name, archived_at::text`,
+       LIMIT 1`,
       [id]
     );
-    if (!rows[0]) return null;
-    authUserToRevoke = rows[0].auth_user_id;
+    if (!existing.rows[0]) return { kind: "not_found" as const };
+    const target = existing.rows[0];
 
-    await client.query(`UPDATE public.vehicles SET assigned_driver_id = NULL WHERE assigned_driver_id = $1`, [id]);
-    await client.query(`UPDATE public.sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, [id]);
+    const openShift = await client.query(
+      `SELECT id FROM public.daily_shifts WHERE driver_id = $1 AND status = 'open' AND archived_at IS NULL LIMIT 1`,
+      [id]
+    );
+    if (openShift.rows[0]) return { kind: "open_shift" as const };
+
+    authUserToRemove = target.auth_user_id;
+
+    await client.query(`UPDATE public.vehicles SET assigned_driver_id = NULL, updated_at = NOW() WHERE assigned_driver_id = $1`, [id]);
+    await client.query(`DELETE FROM public.sessions WHERE user_id = $1`, [id]);
+    await client.query(`DELETE FROM public.push_subscriptions WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE public.alerts SET target_user_id = NULL WHERE target_user_id = $1`, [id]);
+    await client.query(`DELETE FROM public.driver_profiles WHERE user_id = $1`, [id]);
+
+    const refsRes = await client.query<{ has_refs: boolean }>(
+      `SELECT (
+         EXISTS (SELECT 1 FROM public.daily_shifts WHERE driver_id = $1)
+         OR EXISTS (SELECT 1 FROM public.trips WHERE driver_id = $1)
+         OR EXISTS (SELECT 1 FROM public.fuel_entries WHERE driver_id = $1 OR reviewed_by = $1)
+         OR EXISTS (SELECT 1 FROM public.maintenance_entries WHERE reported_by_driver_id = $1 OR reviewed_by = $1)
+         OR EXISTS (SELECT 1 FROM public.anomaly_flags WHERE driver_id = $1 OR resolved_by = $1)
+         OR EXISTS (SELECT 1 FROM public.audit_logs WHERE actor_id = $1)
+       ) AS has_refs`,
+      [id]
+    );
+    const hasHistoryRefs = Boolean(refsRes.rows[0]?.has_refs);
+
+    let deletionMode: "hard_deleted" | "archived_and_purged_credentials" = "hard_deleted";
+    if (hasHistoryRefs) {
+      deletionMode = "archived_and_purged_credentials";
+      await client.query(
+        `UPDATE public.users
+         SET archived_at = NOW(),
+             is_disabled = TRUE,
+             account_status = 'suspended',
+             auth_user_id = NULL,
+             email = NULL,
+             phone_number = NULL,
+             staff_id = NULL,
+             updated_at = NOW()
+         WHERE id = $1 AND role = 'driver' AND archived_at IS NULL`,
+        [id]
+      );
+    } else {
+      await client.query(`DELETE FROM public.users WHERE id = $1 AND role = 'driver'`, [id]);
+    }
 
     await recordAuditLog(
       {
         actorId: authResult.user.id,
         actorRole: authResult.user.role,
-        action: "ARCHIVE",
+        action: "USER_REMOVE",
         entityType: "driver",
         entityId: id,
-        beforeData: { archived_at: null },
-        afterData: rows[0],
+        beforeData: {
+          full_name: target.full_name,
+          email: target.email,
+          phone_number: target.phone_number,
+          staff_id: target.staff_id,
+          department_id: target.department_id,
+        },
+        afterData: {
+          full_name: target.full_name,
+          deleted: true,
+          deletion_mode: deletionMode,
+        },
         request,
       },
       client
     );
-    return rows[0];
+    return { kind: "ok" as const, driver: { id: target.id, full_name: target.full_name, deletion_mode: deletionMode } };
   });
 
-  if (!archived) {
+  if (result.kind === "not_found") {
     return NextResponse.json({ error: "Driver not found." }, { status: 404 });
   }
-  if (authUserToRevoke) {
-    await revokeNeonAuthSessions(authUserToRevoke);
+  if (result.kind === "open_shift") {
+    return NextResponse.json(
+      { error: "Cannot delete this driver while they have an open shift." },
+      { status: 409 }
+    );
   }
-  return NextResponse.json({ driver: archived });
+  if (authUserToRemove) {
+    await rollbackNeonAuthUser(authUserToRemove);
+  }
+  return NextResponse.json({ driver: result.driver });
 }

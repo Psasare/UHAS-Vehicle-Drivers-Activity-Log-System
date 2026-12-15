@@ -313,12 +313,14 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
       auth_user_id: string | null;
       full_name: string;
       email: string | null;
+      phone_number: string | null;
+      staff_id: string | null;
       role: UserRole;
       department_id: string | null;
       account_status: string;
       is_disabled: boolean;
     }>(
-      `SELECT id, auth_user_id, full_name, email, role, department_id, account_status, is_disabled
+      `SELECT id, auth_user_id, full_name, email, phone_number, staff_id, role, department_id, account_status, is_disabled
        FROM public.users
        WHERE id = $1 AND archived_at IS NULL
        LIMIT 1`,
@@ -344,18 +346,45 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
       `UPDATE public.vehicles SET assigned_driver_id = NULL, updated_at = NOW() WHERE assigned_driver_id = $1`,
       [id]
     );
+    await client.query(`DELETE FROM public.sessions WHERE user_id = $1`, [id]);
+    await client.query(`DELETE FROM public.push_subscriptions WHERE user_id = $1`, [id]);
+    await client.query(`UPDATE public.alerts SET target_user_id = NULL WHERE target_user_id = $1`, [id]);
 
-    const archived = await client.query(
-      `UPDATE public.users
-       SET archived_at = NOW(),
-           is_disabled = TRUE,
-           account_status = 'suspended',
-           auth_user_id = NULL,
-           updated_at = NOW()
-       WHERE id = $1 AND archived_at IS NULL
-       RETURNING id, full_name, email, role, archived_at`,
+    // Check whether immutable history or operational tables still reference this user ID
+    const refsRes = await client.query<{ has_refs: boolean }>(
+      `SELECT (
+         EXISTS (SELECT 1 FROM public.daily_shifts WHERE driver_id = $1)
+         OR EXISTS (SELECT 1 FROM public.trips WHERE driver_id = $1)
+         OR EXISTS (SELECT 1 FROM public.fuel_entries WHERE driver_id = $1 OR reviewed_by = $1)
+         OR EXISTS (SELECT 1 FROM public.maintenance_entries WHERE reported_by_driver_id = $1 OR reviewed_by = $1)
+         OR EXISTS (SELECT 1 FROM public.anomaly_flags WHERE driver_id = $1 OR resolved_by = $1)
+         OR EXISTS (SELECT 1 FROM public.audit_logs WHERE actor_id = $1)
+       ) AS has_refs`,
       [id]
     );
+    const hasHistoryRefs = Boolean(refsRes.rows[0]?.has_refs);
+
+    await client.query(`DELETE FROM public.driver_profiles WHERE user_id = $1`, [id]);
+
+    let deletionMode: "hard_deleted" | "archived_and_purged_credentials" = "hard_deleted";
+    if (hasHistoryRefs) {
+      deletionMode = "archived_and_purged_credentials";
+      await client.query(
+        `UPDATE public.users
+         SET archived_at = NOW(),
+             is_disabled = TRUE,
+             account_status = 'suspended',
+             auth_user_id = NULL,
+             email = NULL,
+             phone_number = NULL,
+             staff_id = NULL,
+             updated_at = NOW()
+         WHERE id = $1 AND archived_at IS NULL`,
+        [id]
+      );
+    } else {
+      await client.query(`DELETE FROM public.users WHERE id = $1`, [id]);
+    }
 
     authUserToRemove = target.auth_user_id;
 
@@ -369,6 +398,8 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
         beforeData: {
           full_name: target.full_name,
           email: target.email,
+          phone_number: target.phone_number,
+          staff_id: target.staff_id,
           role: target.role,
           department_id: target.department_id,
           account_status: target.account_status,
@@ -378,16 +409,24 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
           full_name: target.full_name,
           email: target.email,
           role: target.role,
-          account_status: "suspended",
-          is_disabled: true,
-          archived_at: archived.rows[0]?.archived_at ?? new Date().toISOString(),
+          deleted: true,
+          deletion_mode: deletionMode,
         },
         request,
       },
       client
     );
 
-    return { kind: "ok" as const, user: archived.rows[0] };
+    return {
+      kind: "ok" as const,
+      user: {
+        id: target.id,
+        full_name: target.full_name,
+        email: target.email,
+        role: target.role,
+        deletion_mode: deletionMode,
+      },
+    };
   });
 
   if (result.kind === "not_found") {

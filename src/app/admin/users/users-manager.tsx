@@ -255,7 +255,7 @@ export function UsersManager({
       }
       setConfirmRemoveUser(null);
       if (editingUser?.id === user.id) setEditingUser(null);
-      setNotice(`Removed account for ${user.full_name}.`);
+      setNotice(`Deleted account for ${user.full_name}.`);
       await refreshUsers();
     } finally {
       setRemovingId(null);
@@ -457,7 +457,8 @@ export function UsersManager({
           <div>
             <h2 style={{ margin: "0 0 4px" }}>System User Accounts ({filteredUsers.length})</h2>
             <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
-              Only a Supervisory Admin can edit, disable, or remove administrator accounts.
+              Admins can edit, disable, or delete normal user accounts. Only a Supervisory Admin can edit, disable, or
+              delete administrator accounts.
             </p>
           </div>
           <div className="row" style={{ gap: 6 }}>
@@ -559,7 +560,7 @@ export function UsersManager({
                                 },
                               },
                               {
-                                label: "Remove account",
+                                label: "Delete account",
                                 Icon: <Trash2 size={15} />,
                                 tone: "danger",
                                 onClick: () => {
@@ -735,8 +736,8 @@ export function UsersManager({
                         <td colSpan={5} style={{ background: "#fef2f2", padding: "14px 18px" }}>
                           <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
                             <div style={{ fontSize: "0.86rem", color: "#991b1b" }}>
-                              <strong>Remove {u.full_name} ({ROLE_LABELS[u.role]})?</strong> This archives their user
-                              record, unassigns any vehicle, and deletes their login credentials permanently.
+                              <strong>Delete {u.full_name} ({ROLE_LABELS[u.role]})?</strong> This deletes their login
+                              credentials permanently, unassigns any vehicle, and frees their email and staff ID.
                             </div>
                             <div className="row" style={{ gap: 8 }}>
                               <button
@@ -745,7 +746,7 @@ export function UsersManager({
                                 disabled={removingId === u.id}
                                 onClick={() => handleRemoveUser(u)}
                               >
-                                {removingId === u.id ? "Removing..." : "Confirm remove"}
+                                {removingId === u.id ? "Deleting..." : "Confirm delete"}
                               </button>
                               <button
                                 type="button"

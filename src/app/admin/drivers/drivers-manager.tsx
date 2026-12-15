@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Pencil, X } from "lucide-react";
+import { Pencil, Trash2, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
 
@@ -62,6 +62,8 @@ export function DriversManager({
   const [editLicClass, setEditLicClass] = useState("");
   const [editLicExpiry, setEditLicExpiry] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmDeleteDriver, setConfirmDeleteDriver] = useState<DriverItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function refreshDrivers() {
     const res = await fetch("/api/v1/drivers");
@@ -172,15 +174,21 @@ export function DriversManager({
   async function handleArchive(id: string, name: string) {
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/v1/drivers/${id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || `Could not archive ${name}.`);
-      return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/v1/drivers/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || `Could not delete ${name}.`);
+        return;
+      }
+      if (editingDriver?.id === id) setEditingDriver(null);
+      setConfirmDeleteDriver(null);
+      setNotice(`Deleted driver account for ${name}.`);
+      await refreshDrivers();
+    } finally {
+      setDeletingId(null);
     }
-    if (editingDriver?.id === id) setEditingDriver(null);
-    setNotice(`Archived driver ${name}.`);
-    await refreshDrivers();
   }
 
   return (
@@ -367,11 +375,13 @@ export function DriversManager({
                                   onClick: () => startEditDriver(d),
                                 },
                                 {
-                                  label: "Archive driver",
-                                  Icon: <Archive size={15} />,
+                                  label: "Delete driver",
+                                  Icon: <Trash2 size={15} />,
                                   tone: "danger",
                                   onClick: () => {
-                                    void handleArchive(d.id, d.full_name);
+                                    setEditingDriver(null);
+                                    setError(null);
+                                    setConfirmDeleteDriver(d);
                                   },
                                 },
                               ]}
@@ -519,6 +529,36 @@ export function DriversManager({
                                 </button>
                               </div>
                             </form>
+                          </td>
+                        </tr>
+                      )}
+                      {canManage && confirmDeleteDriver?.id === d.id && (
+                        <tr>
+                          <td colSpan={7} style={{ background: "#fef2f2", padding: "14px 18px" }}>
+                            <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                              <div style={{ fontSize: "0.86rem", color: "#991b1b" }}>
+                                <strong>Delete driver {d.full_name}?</strong> This removes their login credentials,
+                                unassigns any vehicle, and frees their email, phone, and license number.
+                              </div>
+                              <div className="row" style={{ gap: 8 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger"
+                                  disabled={deletingId === d.id}
+                                  onClick={() => handleArchive(d.id, d.full_name)}
+                                >
+                                  {deletingId === d.id ? "Deleting..." : "Confirm delete"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  disabled={deletingId === d.id}
+                                  onClick={() => setConfirmDeleteDriver(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       )}
