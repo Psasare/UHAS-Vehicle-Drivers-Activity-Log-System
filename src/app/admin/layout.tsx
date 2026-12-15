@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/server";
 import { ADMIN_MANAGER_ROLES, ADMIN_VIEW_ROLES } from "@/lib/auth/rbac";
 import { formatRoleLabel } from "@/lib/auth/roles";
-import { query, syncFleetUser } from "@/lib/db";
+import { getCachedFleetUser } from "@/lib/auth/session-cache";
+import { query } from "@/lib/db";
 import { BrandHeader } from "@/components/uhas-brand";
 import { AdminNav } from "@/components/admin-nav";
 import { AccountMenu } from "@/components/account-menu";
@@ -11,12 +11,11 @@ import { AccountMenu } from "@/components/account-menu";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { data: session } = await auth.getSession();
-  if (!session?.user) {
+  const user = await getCachedFleetUser();
+  if (!user) {
     redirect("/auth/sign-in");
   }
 
-  const user = await syncFleetUser(session.user);
   if (!ADMIN_VIEW_ROLES.includes(user.role)) {
     return (
       <>
@@ -40,53 +39,35 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const canManageUsers = ADMIN_MANAGER_ROLES.includes(user.role);
 
   const isDeptScoped = user.role === "department_head";
-  const deptParam = isDeptScoped ? [user.department_id ?? "00000000-0000-0000-0000-000000000000"] : [];
+  const deptId = user.department_id ?? "00000000-0000-0000-0000-000000000000";
   const deptFilterSnapshot = isDeptScoped ? "AND department_id_snapshot = $1" : "";
   const deptFilterAlert = isDeptScoped ? "AND (department_id = $1 OR target_user_id = $2)" : "";
-  const deptFilterAnomaly = isDeptScoped
-    ? "AND v.assigned_department_id = $1"
-    : "";
+  const deptFilterAnomaly = isDeptScoped ? "AND v.assigned_department_id = $1" : "";
 
-  const [shiftCountRes, fuelCountRes, maintCountRes, anomCountRes, alertCountRes] = await Promise.all([
-    query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-       FROM public.daily_shifts
-       WHERE status = 'open' AND archived_at IS NULL ${deptFilterSnapshot}`,
-      deptParam
-    ),
-    query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-       FROM public.fuel_entries
-       WHERE approval_status IN ('submitted', 'needs_correction') AND archived_at IS NULL ${deptFilterSnapshot}`,
-      deptParam
-    ),
-    query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-       FROM public.maintenance_entries
-       WHERE approval_status IN ('submitted', 'needs_correction') AND archived_at IS NULL ${deptFilterSnapshot}`,
-      deptParam
-    ),
-    query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-       FROM public.anomaly_flags af
-       JOIN public.vehicles v ON v.id = af.vehicle_id
-       WHERE af.status = 'open' ${deptFilterAnomaly}`,
-      deptParam
-    ),
-    query<{ count: string }>(
-      `SELECT COUNT(*)::text AS count
-       FROM public.alerts
-       WHERE is_read = FALSE ${deptFilterAlert}`,
-      isDeptScoped ? [deptParam[0], user.id] : []
-    ),
-  ]);
+  // Single consolidated DB round-trip for all live sidebar badges
+  const badgeRes = await query<{
+    open_shifts: string;
+    pending_fuel: string;
+    pending_maintenance: string;
+    open_anomalies: string;
+    unread_alerts: string;
+  }>(
+    `SELECT
+       (SELECT COUNT(*)::text FROM public.daily_shifts WHERE status = 'open' AND archived_at IS NULL ${deptFilterSnapshot}) AS open_shifts,
+       (SELECT COUNT(*)::text FROM public.fuel_entries WHERE approval_status IN ('submitted', 'needs_correction') AND archived_at IS NULL ${deptFilterSnapshot}) AS pending_fuel,
+       (SELECT COUNT(*)::text FROM public.maintenance_entries WHERE approval_status IN ('submitted', 'needs_correction') AND archived_at IS NULL ${deptFilterSnapshot}) AS pending_maintenance,
+       (SELECT COUNT(*)::text FROM public.anomaly_flags af JOIN public.vehicles v ON v.id = af.vehicle_id WHERE af.status = 'open' ${deptFilterAnomaly}) AS open_anomalies,
+       (SELECT COUNT(*)::text FROM public.alerts WHERE is_read = FALSE ${deptFilterAlert}) AS unread_alerts`,
+    isDeptScoped ? [deptId, user.id] : []
+  );
 
+  const row = badgeRes.rows[0];
   const badges = {
-    openShifts: Number(shiftCountRes.rows[0]?.count ?? 0),
-    pendingFuel: Number(fuelCountRes.rows[0]?.count ?? 0),
-    pendingMaintenance: Number(maintCountRes.rows[0]?.count ?? 0),
-    openAnomalies: Number(anomCountRes.rows[0]?.count ?? 0),
-    unreadAlerts: Number(alertCountRes.rows[0]?.count ?? 0),
+    openShifts: Number(row?.open_shifts ?? 0),
+    pendingFuel: Number(row?.pending_fuel ?? 0),
+    pendingMaintenance: Number(row?.pending_maintenance ?? 0),
+    openAnomalies: Number(row?.open_anomalies ?? 0),
+    unreadAlerts: Number(row?.unread_alerts ?? 0),
   };
 
   return (
@@ -103,19 +84,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       />
 
       <main className="admin-shell">
-        <div className="admin-shell-header">
-          <div>
-            <h1 style={{ margin: "0 0 4px", fontSize: "1.55rem", letterSpacing: "-0.03em" }}>
-              Fleet administration
-            </h1>
-            <p className="muted" style={{ margin: 0 }}>
-              Signed in as {user.full_name}
-            </p>
-          </div>
-        </div>
-
         <div className="admin-shell-body">
-          <AdminNav canAudit={canAudit} canManageUsers={canManageUsers} badges={badges} />
+          <AdminNav
+            canAudit={canAudit}
+            canManageUsers={canManageUsers}
+            badges={badges}
+            userName={user.full_name}
+          />
           <div className="admin-shell-content">{children}</div>
         </div>
       </main>

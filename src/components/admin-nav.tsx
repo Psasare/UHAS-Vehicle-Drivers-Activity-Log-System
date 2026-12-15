@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
@@ -44,12 +45,20 @@ export function AdminNav({
   canAudit,
   canManageUsers = false,
   badges = {},
+  userName,
 }: {
   canAudit: boolean;
   canManageUsers?: boolean;
   badges?: AdminNavBadges;
+  userName?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   const groups: NavGroup[] = [
     {
@@ -110,55 +119,83 @@ export function AdminNav({
 
   const allItems = groups.flatMap((g) => g.items);
 
+  function isItemActive(item: NavItem): boolean {
+    if (pendingHref) {
+      return pendingHref === item.href;
+    }
+    return item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+  }
+
+  function handleNavigateClick(item: NavItem) {
+    const alreadyHere = item.exact ? pathname === item.href : pathname === item.href;
+    if (!alreadyHere) {
+      setPendingHref(item.href);
+    }
+  }
+
   return (
     <>
       <aside className="admin-sidebar" aria-label="Fleet administration navigation">
-        {groups.map((group) => (
-          <div key={group.title} className="admin-nav-group">
-            <div className="admin-nav-group-title">{group.title}</div>
-            <div className="admin-nav-group-list">
-              {group.items.map((item) => {
-                const isActive = item.exact
-                  ? pathname === item.href
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                const showCount = typeof item.count === "number" && item.count > 0;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`admin-side-link ${isActive ? "admin-side-link-active" : ""}`}
-                    aria-current={isActive ? "page" : undefined}
-                  >
-                    <span className="admin-side-link-main">
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </span>
-                    {showCount && (
-                      <span
-                        className={`nav-pill-count ${isActive ? "nav-pill-count-active" : ""}`}
-                        aria-label={`${item.count} pending`}
-                      >
-                        {item.count! > 99 ? "99+" : item.count}
+        <div className="admin-sidebar-head">
+          <div className="admin-sidebar-title">Fleet Administration</div>
+          {userName && <div className="admin-sidebar-sub">{userName}</div>}
+        </div>
+
+        <div className="admin-sidebar-scroll">
+          {groups.map((group) => (
+            <div key={group.title} className="admin-nav-group">
+              <div className="admin-nav-group-title">{group.title}</div>
+              <div className="admin-nav-group-list">
+                {group.items.map((item) => {
+                  const isActive = isItemActive(item);
+                  const isLoading = pendingHref === item.href && pathname !== item.href;
+                  const showCount = typeof item.count === "number" && item.count > 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      prefetch={true}
+                      onMouseEnter={() => router.prefetch(item.href)}
+                      onFocus={() => router.prefetch(item.href)}
+                      onClick={() => handleNavigateClick(item)}
+                      className={`admin-side-link ${isActive ? "admin-side-link-active" : ""}`}
+                      aria-current={isActive ? "page" : undefined}
+                    >
+                      <span className="admin-side-link-main">
+                        {item.icon}
+                        <span>{item.label}</span>
                       </span>
-                    )}
-                  </Link>
-                );
-              })}
+                      {isLoading ? (
+                        <span className="admin-nav-spinner" aria-hidden="true" />
+                      ) : showCount ? (
+                        <span
+                          className={`nav-pill-count ${isActive ? "nav-pill-count-active" : ""}`}
+                          aria-label={`${item.count} pending`}
+                        >
+                          {item.count! > 99 ? "99+" : item.count}
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </aside>
 
       <nav className="admin-mobile-rail" aria-label="Fleet administration sections">
         {allItems.map((item) => {
-          const isActive = item.exact
-            ? pathname === item.href
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const isActive = isItemActive(item);
           const showCount = typeof item.count === "number" && item.count > 0;
           return (
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
+              onClick={() => handleNavigateClick(item)}
               className={`nav-pill ${isActive ? "nav-pill-active" : ""}`}
               style={{ whiteSpace: "nowrap", flexShrink: 0 }}
               aria-current={isActive ? "page" : undefined}
