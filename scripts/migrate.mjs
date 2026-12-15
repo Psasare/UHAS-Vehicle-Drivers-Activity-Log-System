@@ -43,6 +43,20 @@ async function runMigration() {
       ));
     `);
 
+    // Ensure existing Neon users table accepts the supervisory_admin role
+    await client.query(`
+      ALTER TABLE public.users
+      DROP CONSTRAINT IF EXISTS users_role_check;
+    `);
+    await client.query(`
+      ALTER TABLE public.users
+      ADD CONSTRAINT users_role_check
+      CHECK (role IN (
+        'driver', 'fleet_officer', 'department_head',
+        'management_auditor', 'it_admin', 'supervisory_admin'
+      ));
+    `);
+
     await client.query("COMMIT");
 
     const { rows } = await client.query(

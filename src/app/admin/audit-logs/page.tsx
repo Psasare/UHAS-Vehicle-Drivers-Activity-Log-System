@@ -9,7 +9,7 @@ export default async function AdminAuditLogsPage() {
   const { data: session } = await auth.getSession();
   const user = await syncFleetUser(session!.user);
 
-  if (!["fleet_officer", "it_admin", "management_auditor"].includes(user.role)) {
+  if (!["fleet_officer", "it_admin", "supervisory_admin", "management_auditor"].includes(user.role)) {
     return (
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Audit Logs Restricted</h2>

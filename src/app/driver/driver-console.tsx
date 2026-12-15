@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { matchUhasLocation, type BreadcrumbPoint, type GeoLocationRecord } from "@/lib/geo";
 import { GoogleMapCanvas, type MapMarkerItem, type MapRouteLine } from "@/components/google-map-canvas";
+import { SelectMenu } from "@/components/ui/select-menu";
 import {
   buildGoogleMapsPinUrl,
   buildGoogleMapsRouteUrl,
@@ -868,22 +869,20 @@ export function DriverConsole() {
             <form onSubmit={handleCheckIn}>
               <div className="field">
                 <label htmlFor="ci-veh">Vehicle</label>
-                <select
+                <SelectMenu
                   id="ci-veh"
                   required
                   value={vehicleId}
-                  onChange={(e) => {
-                    setVehicleId(e.target.value);
-                    const v = data.available_vehicles.find((x) => x.id === e.target.value);
+                  onChange={(val) => {
+                    setVehicleId(val);
+                    const v = data.available_vehicles.find((x) => x.id === val);
                     if (v) setOpeningOdo(v.current_odometer_km);
                   }}
-                >
-                  {data.available_vehicles.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.registration_number} - {v.make} {v.model} ({v.current_odometer_km} km)
-                    </option>
-                  ))}
-                </select>
+                  options={data.available_vehicles.map((v) => ({
+                    value: v.id,
+                    label: `${v.registration_number} - ${v.make} ${v.model} (${v.current_odometer_km} km)`,
+                  }))}
+                />
               </div>
 
               <div className="field">
@@ -1076,13 +1075,15 @@ export function DriverConsole() {
                 <form onSubmit={handleStartTrip}>
                   <div className="field">
                     <label htmlFor="st-purpose">Trip Purpose</label>
-                    <select id="st-purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-                      {data.trip_purposes.map((p) => (
-                        <option key={p.value} value={p.value}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
+                    <SelectMenu
+                      id="st-purpose"
+                      value={purpose}
+                      onChange={setPurpose}
+                      options={data.trip_purposes.map((p) => ({
+                        value: p.value,
+                        label: p.label,
+                      }))}
+                    />
                   </div>
                   <div className="field">
                     <label htmlFor="st-place">Start Place Name</label>

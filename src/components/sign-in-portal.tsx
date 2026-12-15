@@ -162,7 +162,7 @@ export function SignInPortal() {
       const bootData = await bootRes.json();
       const userRole: string = bootData?.driver?.role || "driver";
 
-      if (activePortal.id === "it_admin" && userRole !== "it_admin") {
+      if (activePortal.id === "it_admin" && userRole !== "it_admin" && userRole !== "supervisory_admin") {
         clearTabSessionMarker();
         await authClient.signOut().catch(() => {});
         setError(
@@ -192,7 +192,10 @@ export function SignInPortal() {
       if (activePortal.id === "it_admin") {
         destination = "/admin/users";
       } else if (activePortal.id === "oversight") {
-        destination = userRole === "fleet_officer" || userRole === "it_admin" ? "/admin/vehicles" : "/admin/reports";
+        destination =
+          userRole === "fleet_officer" || userRole === "it_admin" || userRole === "supervisory_admin"
+            ? "/admin/vehicles"
+            : "/admin/reports";
       }
 
       window.location.assign(destination);

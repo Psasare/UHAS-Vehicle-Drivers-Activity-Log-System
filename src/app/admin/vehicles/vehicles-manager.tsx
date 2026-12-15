@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Pencil, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 export interface VehicleItem {
   id: string;
@@ -236,14 +237,19 @@ export function VehiclesManager({
                 </div>
                 <div className="field">
                   <label htmlFor="v-type">Vehicle Type</label>
-                  <select id="v-type" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)}>
-                    <option value="pickup_truck">Pickup Truck</option>
-                    <option value="suv">SUV</option>
-                    <option value="saloon_car">Saloon Car</option>
-                    <option value="bus">Bus</option>
-                    <option value="van">Van</option>
-                    <option value="other">Other</option>
-                  </select>
+                  <SelectMenu
+                    id="v-type"
+                    value={vehicleType}
+                    onChange={setVehicleType}
+                    options={[
+                      { value: "pickup_truck", label: "Pickup Truck" },
+                      { value: "suv", label: "SUV" },
+                      { value: "saloon_car", label: "Saloon Car" },
+                      { value: "bus", label: "Bus" },
+                      { value: "van", label: "Van" },
+                      { value: "other", label: "Other" },
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="v-make">Make</label>
@@ -267,10 +273,15 @@ export function VehiclesManager({
                 </div>
                 <div className="field">
                   <label htmlFor="v-fuel">Fuel Type</label>
-                  <select id="v-fuel" value={fuelType} onChange={(e) => setFuelType(e.target.value)}>
-                    <option value="diesel">Diesel</option>
-                    <option value="petrol">Petrol</option>
-                  </select>
+                  <SelectMenu
+                    id="v-fuel"
+                    value={fuelType}
+                    onChange={setFuelType}
+                    options={[
+                      { value: "diesel", label: "Diesel" },
+                      { value: "petrol", label: "Petrol" },
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="v-tank">Tank Size (L)</label>
@@ -304,32 +315,39 @@ export function VehiclesManager({
                 </div>
                 <div className="field">
                   <label htmlFor="v-odo-status">Odometer Status</label>
-                  <select id="v-odo-status" value={odometerStatus} onChange={(e) => setOdometerStatus(e.target.value)}>
-                    <option value="working">Working</option>
-                    <option value="faulty">Faulty</option>
-                  </select>
+                  <SelectMenu
+                    id="v-odo-status"
+                    value={odometerStatus}
+                    onChange={setOdometerStatus}
+                    options={[
+                      { value: "working", label: "Working" },
+                      { value: "faulty", label: "Faulty" },
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="v-driver">Assigned Driver</label>
-                  <select id="v-driver" value={assignedDriverId} onChange={(e) => setAssignedDriverId(e.target.value)}>
-                    <option value="">Unassigned</option>
-                    {drivers.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.full_name}
-                      </option>
-                    ))}
-                  </select>
+                  <SelectMenu
+                    id="v-driver"
+                    value={assignedDriverId}
+                    onChange={setAssignedDriverId}
+                    options={[
+                      { value: "", label: "Unassigned" },
+                      ...drivers.map((d) => ({ value: d.id, label: d.full_name || "" })),
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="v-dept">Assigned Department</label>
-                  <select id="v-dept" value={assignedDeptId} onChange={(e) => setAssignedDeptId(e.target.value)}>
-                    <option value="">Unassigned</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                  <SelectMenu
+                    id="v-dept"
+                    value={assignedDeptId}
+                    onChange={setAssignedDeptId}
+                    options={[
+                      { value: "", label: "Unassigned" },
+                      ...departments.map((d) => ({ value: d.id, label: d.name || "" })),
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="v-service">Next Service Date</label>
@@ -460,10 +478,15 @@ export function VehiclesManager({
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-fuel-${v.id}`}>Fuel Type</label>
-                                <select id={`ev-fuel-${v.id}`} value={editFuel} onChange={(e) => setEditFuel(e.target.value)}>
-                                  <option value="diesel">Diesel</option>
-                                  <option value="petrol">Petrol</option>
-                                </select>
+                                <SelectMenu
+                                  id={`ev-fuel-${v.id}`}
+                                  value={editFuel}
+                                  onChange={setEditFuel}
+                                  options={[
+                                    { value: "diesel", label: "Diesel" },
+                                    { value: "petrol", label: "Petrol" },
+                                  ]}
+                                />
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-tank-${v.id}`}>Tank Size (L)</label>
@@ -483,32 +506,39 @@ export function VehiclesManager({
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-odost-${v.id}`}>Odometer Status</label>
-                                <select id={`ev-odost-${v.id}`} value={editOdoStatus} onChange={(e) => setEditOdoStatus(e.target.value)}>
-                                  <option value="working">Working</option>
-                                  <option value="faulty">Faulty</option>
-                                </select>
+                                <SelectMenu
+                                  id={`ev-odost-${v.id}`}
+                                  value={editOdoStatus}
+                                  onChange={setEditOdoStatus}
+                                  options={[
+                                    { value: "working", label: "Working" },
+                                    { value: "faulty", label: "Faulty" },
+                                  ]}
+                                />
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-driver-${v.id}`}>Assigned Driver</label>
-                                <select id={`ev-driver-${v.id}`} value={editDriverId} onChange={(e) => setEditDriverId(e.target.value)}>
-                                  <option value="">Unassigned</option>
-                                  {drivers.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                      {d.full_name}
-                                    </option>
-                                  ))}
-                                </select>
+                                <SelectMenu
+                                  id={`ev-driver-${v.id}`}
+                                  value={editDriverId}
+                                  onChange={setEditDriverId}
+                                  options={[
+                                    { value: "", label: "Unassigned" },
+                                    ...drivers.map((d) => ({ value: d.id, label: d.full_name || "" })),
+                                  ]}
+                                />
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-dept-${v.id}`}>Assigned Department</label>
-                                <select id={`ev-dept-${v.id}`} value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
-                                  <option value="">Unassigned</option>
-                                  {departments.map((d) => (
-                                    <option key={d.id} value={d.id}>
-                                      {d.name}
-                                    </option>
-                                  ))}
-                                </select>
+                                <SelectMenu
+                                  id={`ev-dept-${v.id}`}
+                                  value={editDeptId}
+                                  onChange={setEditDeptId}
+                                  options={[
+                                    { value: "", label: "Unassigned" },
+                                    ...departments.map((d) => ({ value: d.id, label: d.name || "" })),
+                                  ]}
+                                />
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-svc-${v.id}`}>Next Service Date</label>

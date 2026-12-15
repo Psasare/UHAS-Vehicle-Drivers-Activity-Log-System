@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { Copy, Eye, EyeOff, FileJson, FileSpreadsheet, History, UserSearch } from "lucide-react";
 import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { formatRoleLabel, ROLE_LABELS, type RoleCode } from "@/lib/auth/roles";
 import type { AuditCategoryFilter, AuditLogRecord, AuditQueryResult } from "@/lib/audit-query";
 
@@ -529,40 +530,52 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
 
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="au-action">Action</label>
-              <select id="au-action" value={action} onChange={(e) => setAction(e.target.value)}>
-                <option value="">All actions</option>
-                {data.facets.actions.map((act) => (
-                  <option key={act} value={act}>
-                    {act.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                id="au-action"
+                value={action}
+                onChange={setAction}
+                options={[
+                  { value: "", label: "All actions" },
+                  ...data.facets.actions.map((act) => ({
+                    value: act,
+                    label: act.replaceAll("_", " "),
+                  })),
+                ]}
+              />
             </div>
 
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="au-entity">Entity Type</label>
-              <select id="au-entity" value={entityType} onChange={(e) => setEntityType(e.target.value)}>
-                <option value="">All entities</option>
-                {data.facets.entity_types.map((ent) => (
-                  <option key={ent} value={ent}>
-                    {ENTITY_LABELS[ent] || ent.replaceAll("_", " ")}
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                id="au-entity"
+                value={entityType}
+                onChange={setEntityType}
+                options={[
+                  { value: "", label: "All entities" },
+                  ...data.facets.entity_types.map((ent) => ({
+                    value: ent,
+                    label: ENTITY_LABELS[ent] || ent.replaceAll("_", " "),
+                  })),
+                ]}
+              />
             </div>
 
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="au-role">Actor Role</label>
-              <select id="au-role" value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="">All roles</option>
-                {(Object.keys(ROLE_LABELS) as RoleCode[]).map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-                <option value="system">System Scheduler</option>
-                <option value="anonymous">Unauthenticated</option>
-              </select>
+              <SelectMenu
+                id="au-role"
+                value={role}
+                onChange={setRole}
+                options={[
+                  { value: "", label: "All roles" },
+                  ...(Object.keys(ROLE_LABELS) as RoleCode[]).map((r) => ({
+                    value: r,
+                    label: ROLE_LABELS[r],
+                  })),
+                  { value: "system", label: "System Scheduler" },
+                  { value: "anonymous", label: "Unauthenticated" },
+                ]}
+              />
             </div>
 
             <div className="field" style={{ marginBottom: 0 }}>
@@ -587,16 +600,17 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
               <label htmlFor="au-limit" className="muted" style={{ fontSize: "0.82rem" }}>
                 Rows per page
               </label>
-              <select
+              <SelectMenu
                 id="au-limit"
-                value={limit}
-                onChange={(e) => handleLimitChange(Number(e.target.value))}
-                style={{ padding: "5px 8px", borderRadius: 8, border: "1px solid var(--border)" }}
-              >
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
+                compact
+                value={String(limit)}
+                onChange={(val) => handleLimitChange(Number(val))}
+                options={[
+                  { value: "25", label: "25" },
+                  { value: "50", label: "50" },
+                  { value: "100", label: "100" },
+                ]}
+              />
               <span className="muted" style={{ fontSize: "0.84rem" }}>
                 Showing <strong>{data.audit_logs.length}</strong> of <strong>{data.total}</strong> matching events
               </span>

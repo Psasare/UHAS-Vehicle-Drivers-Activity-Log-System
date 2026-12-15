@@ -65,7 +65,7 @@ export interface FleetUserRow {
   auth_user_id: string | null;
   email: string | null;
   full_name: string;
-  role: "driver" | "fleet_officer" | "department_head" | "management_auditor" | "it_admin";
+  role: "driver" | "fleet_officer" | "department_head" | "management_auditor" | "it_admin" | "supervisory_admin";
   department_id: string | null;
   account_status: string;
   is_disabled: boolean;

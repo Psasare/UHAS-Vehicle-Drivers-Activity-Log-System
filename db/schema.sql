@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name               VARCHAR(160) NOT NULL,
     gender                  VARCHAR(24) CHECK (gender IN ('male', 'female', 'other', 'prefer_not_to_say')),
     role                    VARCHAR(32) NOT NULL DEFAULT 'driver'
-                            CHECK (role IN ('driver', 'fleet_officer', 'department_head', 'management_auditor', 'it_admin')),
+                            CHECK (role IN ('driver', 'fleet_officer', 'department_head', 'management_auditor', 'it_admin', 'supervisory_admin')),
     department_id           UUID REFERENCES departments(id),
     password_hash           TEXT,
     must_change_password    BOOLEAN NOT NULL DEFAULT FALSE,

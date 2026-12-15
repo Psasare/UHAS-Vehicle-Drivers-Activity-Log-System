@@ -338,7 +338,7 @@ export async function checkOutShift(params: {
     if (!shift) {
       throw new DomainError("Shift not found.", 404);
     }
-    if (shift.driver_id !== params.user.id && !["fleet_officer", "it_admin"].includes(params.user.role)) {
+    if (shift.driver_id !== params.user.id && !["fleet_officer", "it_admin", "supervisory_admin"].includes(params.user.role)) {
       throw new DomainError("Forbidden: you can only close your own shift.", 403);
     }
     if (shift.status !== "open") {
@@ -652,7 +652,7 @@ export async function endTrip(params: {
     );
     const trip = tripRes.rows[0];
     if (!trip) throw new DomainError("Trip not found.", 404);
-    if (trip.driver_id !== params.user.id && !["fleet_officer", "it_admin"].includes(params.user.role)) {
+    if (trip.driver_id !== params.user.id && !["fleet_officer", "it_admin", "supervisory_admin"].includes(params.user.role)) {
       throw new DomainError("Forbidden.", 403);
     }
     if (trip.status !== "in_progress") {

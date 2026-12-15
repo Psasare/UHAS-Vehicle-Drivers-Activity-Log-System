@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, Pencil } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 export interface DriverItem {
   id: string;
@@ -214,32 +215,44 @@ export function DriversManager({
               </div>
               <div className="field">
                 <label htmlFor="ed-gender">Gender</label>
-                <select id="ed-gender" value={editGender} onChange={(e) => setEditGender(e.target.value)}>
-                  <option value="">Not specified</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                  <option value="prefer_not_to_say">Prefer not to say</option>
-                </select>
+                <SelectMenu
+                  id="ed-gender"
+                  value={editGender}
+                  onChange={setEditGender}
+                  options={[
+                    { value: "", label: "Not specified" },
+                    { value: "male", label: "Male" },
+                    { value: "female", label: "Female" },
+                    { value: "other", label: "Other" },
+                    { value: "prefer_not_to_say", label: "Prefer not to say" },
+                  ]}
+                />
               </div>
               <div className="field">
                 <label htmlFor="ed-dept">Unit / Department / Institute (required)</label>
-                <select id="ed-dept" required value={editDeptId} onChange={(e) => setEditDeptId(e.target.value)}>
-                  <option value="">Select a unit, department, or institute...</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
+                <SelectMenu
+                  id="ed-dept"
+                  required
+                  value={editDeptId}
+                  onChange={setEditDeptId}
+                  options={[
+                    { value: "", label: "Select a unit, department, or institute" },
+                    ...departments.map((d) => ({ value: d.id, label: d.name })),
+                  ]}
+                />
               </div>
               <div className="field">
                 <label htmlFor="ed-status">Account Status</label>
-                <select id="ed-status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
-                  <option value="active">Active</option>
-                  <option value="on_leave">On Leave</option>
-                  <option value="suspended">Suspended</option>
-                </select>
+                <SelectMenu
+                  id="ed-status"
+                  value={editStatus}
+                  onChange={setEditStatus}
+                  options={[
+                    { value: "active", label: "Active" },
+                    { value: "on_leave", label: "On Leave" },
+                    { value: "suspended", label: "Suspended" },
+                  ]}
+                />
               </div>
               <div className="field">
                 <label htmlFor="ed-lic">License Number</label>
@@ -320,29 +333,31 @@ export function DriversManager({
                 </div>
                 <div className="field">
                   <label htmlFor="d-gender">Gender (optional)</label>
-                  <select id="d-gender" value={gender} onChange={(e) => setGender(e.target.value)}>
-                    <option value="">Not specified</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                    <option value="prefer_not_to_say">Prefer not to say</option>
-                  </select>
+                  <SelectMenu
+                    id="d-gender"
+                    value={gender}
+                    onChange={setGender}
+                    options={[
+                      { value: "", label: "Not specified" },
+                      { value: "male", label: "Male" },
+                      { value: "female", label: "Female" },
+                      { value: "other", label: "Other" },
+                      { value: "prefer_not_to_say", label: "Prefer not to say" },
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="d-dept">Unit / Department / Institute (required)</label>
-                  <select
+                  <SelectMenu
                     id="d-dept"
                     required
                     value={departmentId}
-                    onChange={(e) => setDepartmentId(e.target.value)}
-                  >
-                    <option value="">Select a unit, department, or institute...</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setDepartmentId}
+                    options={[
+                      { value: "", label: "Select a unit, department, or institute" },
+                      ...departments.map((d) => ({ value: d.id, label: d.name })),
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="d-lic">License Number</label>

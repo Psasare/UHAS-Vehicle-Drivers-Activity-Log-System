@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crosshair, ExternalLink, Pencil, Power, Trash2 } from "lucide-react";
 import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 import { GoogleMapCanvas, type MapMarkerItem } from "@/components/google-map-canvas";
 import {
   buildGoogleMapsPinUrl,
@@ -306,13 +307,15 @@ export function LocationsManager({
               </div>
               <div className="field">
                 <label htmlFor="l-cat">Category</label>
-                <select id="l-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
-                  {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
-                    <option key={val} value={val}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                <SelectMenu
+                  id="l-cat"
+                  value={category}
+                  onChange={setCategory}
+                  options={Object.entries(CATEGORY_LABELS).map(([val, label]) => ({
+                    value: val,
+                    label,
+                  }))}
+                />
               </div>
               <div className="field">
                 <label htmlFor="l-lat">Latitude</label>

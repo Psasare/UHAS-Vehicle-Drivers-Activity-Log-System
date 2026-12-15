@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, Pencil, Unlock, UserCog } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 import type { UserRole } from "@/lib/auth/rbac";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 
@@ -271,41 +272,55 @@ export function UsersManager({
               </div>
               <div className="field">
                 <label htmlFor="eu-gender">Gender</label>
-                <select id="eu-gender" value={editGender} onChange={(e) => setEditGender(e.target.value)}>
-                  <option value="">Not specified</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                  <option value="prefer_not_to_say">Prefer not to say</option>
-                </select>
+                <SelectMenu
+                  id="eu-gender"
+                  value={editGender}
+                  onChange={setEditGender}
+                  options={[
+                    { value: "", label: "Not specified" },
+                    { value: "male", label: "Male" },
+                    { value: "female", label: "Female" },
+                    { value: "other", label: "Other" },
+                    { value: "prefer_not_to_say", label: "Prefer not to say" },
+                  ]}
+                />
               </div>
               <div className="field">
                 <label htmlFor="eu-dept">
                   Unit / Department / Institute {editingUser.role === "driver" ? "(required)" : ""}
                 </label>
-                <select
+                <SelectMenu
                   id="eu-dept"
                   required={editingUser.role === "driver"}
                   value={editDeptId}
-                  onChange={(e) => setEditDeptId(e.target.value)}
-                >
-                  <option value="">
-                    {editingUser.role === "driver" ? "Select a unit, department, or institute..." : "Unassigned"}
-                  </option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.org_type})
-                    </option>
-                  ))}
-                </select>
+                  onChange={setEditDeptId}
+                  options={[
+                    {
+                      value: "",
+                      label:
+                        editingUser.role === "driver"
+                          ? "Select a unit, department, or institute"
+                          : "Unassigned",
+                    },
+                    ...departments.map((d) => ({
+                      value: d.id,
+                      label: `${d.name} (${d.org_type})`,
+                    })),
+                  ]}
+                />
               </div>
               <div className="field">
                 <label htmlFor="eu-status">Account Status</label>
-                <select id="eu-status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)}>
-                  <option value="active">Active</option>
-                  <option value="on_leave">On Leave</option>
-                  <option value="suspended">Suspended</option>
-                </select>
+                <SelectMenu
+                  id="eu-status"
+                  value={editStatus}
+                  onChange={setEditStatus}
+                  options={[
+                    { value: "active", label: "Active" },
+                    { value: "on_leave", label: "On Leave" },
+                    { value: "suspended", label: "Suspended" },
+                  ]}
+                />
               </div>
 
               {editingUser.role === "driver" && (
@@ -414,33 +429,39 @@ export function UsersManager({
             </div>
             <div className="field">
               <label htmlFor="u-role">Assigned Role</label>
-              <select id="u-role" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-                {assignableRoles.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                id="u-role"
+                value={role}
+                onChange={(val) => setRole(val as UserRole)}
+                options={assignableRoles.map((r) => ({
+                  value: r,
+                  label: ROLE_LABELS[r],
+                }))}
+              />
             </div>
             <div className="field">
               <label htmlFor="u-dept">
                 Unit / Department / Institute {role === "driver" ? "(required for drivers)" : "(optional)"}
               </label>
-              <select
+              <SelectMenu
                 id="u-dept"
                 required={role === "driver"}
                 value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-              >
-                <option value="">
-                  {role === "driver" ? "Select a unit, department, or institute..." : "Unassigned"}
-                </option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} ({d.org_type})
-                  </option>
-                ))}
-              </select>
+                onChange={setDepartmentId}
+                options={[
+                  {
+                    value: "",
+                    label:
+                      role === "driver"
+                        ? "Select a unit, department, or institute"
+                        : "Unassigned",
+                  },
+                  ...departments.map((d) => ({
+                    value: d.id,
+                    label: `${d.name} (${d.org_type})`,
+                  })),
+                ]}
+              />
             </div>
             <div className="field">
               <label htmlFor="u-phone">Phone Number (optional)</label>

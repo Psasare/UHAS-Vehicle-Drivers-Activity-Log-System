@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { compressImageFile } from "@/lib/offline/image-compress";
 import { enqueueOfflineMutation } from "@/lib/offline/sync-client";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 interface VehicleOption {
   id: string;
@@ -278,22 +279,20 @@ export function FuelConsole() {
           <form onSubmit={handleSubmitFuel}>
             <div className="field">
               <label htmlFor="f-veh">Vehicle</label>
-              <select
+              <SelectMenu
                 id="f-veh"
                 required
                 value={vehicleId}
-                onChange={(e) => {
-                  setVehicleId(e.target.value);
-                  const v = vehicles.find((x) => x.id === e.target.value);
+                onChange={(val) => {
+                  setVehicleId(val);
+                  const v = vehicles.find((x) => x.id === val);
                   if (v) setOdometerKm(v.current_odometer_km);
                 }}
-              >
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.registration_number} - {v.make} {v.model} (Tank: {v.tank_capacity_litres} L)
-                  </option>
-                ))}
-              </select>
+                options={vehicles.map((v) => ({
+                  value: v.id,
+                  label: `${v.registration_number} - ${v.make} ${v.model} (Tank: ${v.tank_capacity_litres} L)`,
+                }))}
+              />
             </div>
 
             <div className="form-grid">
@@ -310,15 +309,16 @@ export function FuelConsole() {
               </div>
               <div className="field">
                 <label htmlFor="f-unit">Unit</label>
-                <select
+                <SelectMenu
                   id="f-unit"
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value as "litres" | "imperial_gallons" | "us_gallons")}
-                >
-                  <option value="litres">Litres</option>
-                  <option value="imperial_gallons">Imperial Gallons (4.546 L)</option>
-                  <option value="us_gallons">US Gallons (3.785 L)</option>
-                </select>
+                  onChange={(val) => setUnit(val as "litres" | "imperial_gallons" | "us_gallons")}
+                  options={[
+                    { value: "litres", label: "Litres" },
+                    { value: "imperial_gallons", label: "Imperial Gallons (4.546 L)" },
+                    { value: "us_gallons", label: "US Gallons (3.785 L)" },
+                  ]}
+                />
               </div>
               <div className="field">
                 <label htmlFor="f-cpl">Cost per Litre (GHS)</label>

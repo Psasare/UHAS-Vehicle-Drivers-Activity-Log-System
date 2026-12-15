@@ -36,7 +36,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
 
-  const canAudit = ["fleet_officer", "it_admin", "management_auditor"].includes(user.role);
+  const canAudit = ["fleet_officer", "it_admin", "supervisory_admin", "management_auditor"].includes(user.role);
   const canManageUsers = ADMIN_MANAGER_ROLES.includes(user.role);
 
   return (

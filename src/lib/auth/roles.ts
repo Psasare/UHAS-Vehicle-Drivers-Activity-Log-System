@@ -3,9 +3,11 @@ export type RoleCode =
   | "fleet_officer"
   | "department_head"
   | "management_auditor"
-  | "it_admin";
+  | "it_admin"
+  | "supervisory_admin";
 
 export const ROLE_LABELS: Record<RoleCode, string> = {
+  supervisory_admin: "Supervisory Admin",
   it_admin: "IT Admin",
   fleet_officer: "Fleet Officer",
   department_head: "Department Head",
@@ -14,10 +16,17 @@ export const ROLE_LABELS: Record<RoleCode, string> = {
 };
 
 export const ADMIN_PORTAL_ROLES = new Set<string>([
+  "supervisory_admin",
   "it_admin",
   "fleet_officer",
   "department_head",
   "management_auditor",
+]);
+
+export const PROTECTED_ADMIN_ROLES = new Set<string>([
+  "supervisory_admin",
+  "it_admin",
+  "fleet_officer",
 ]);
 
 export function formatRoleLabel(role: string | null | undefined): string {

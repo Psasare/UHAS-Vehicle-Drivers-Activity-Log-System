@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { formatRoleLabel } from "@/lib/auth/roles";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 export interface UserProfileData {
   id: string;
@@ -179,26 +180,35 @@ export function ProfileManager({
 
             <div className="field">
               <label htmlFor="p-gender">Gender</label>
-              <select id="p-gender" value={gender} onChange={(e) => setGender(e.target.value)}>
-                <option value="">Not specified</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-                <option value="prefer_not_to_say">Prefer not to say</option>
-              </select>
+              <SelectMenu
+                id="p-gender"
+                value={gender}
+                onChange={setGender}
+                options={[
+                  { value: "", label: "Not specified" },
+                  { value: "male", label: "Male" },
+                  { value: "female", label: "Female" },
+                  { value: "other", label: "Other" },
+                  { value: "prefer_not_to_say", label: "Prefer not to say" },
+                ]}
+              />
             </div>
 
             <div className="field">
               <label htmlFor="p-dept">Department / Unit</label>
               {canEditDepartment ? (
-                <select id="p-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                  <option value="">Unassigned</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} ({d.org_type})
-                    </option>
-                  ))}
-                </select>
+                <SelectMenu
+                  id="p-dept"
+                  value={departmentId}
+                  onChange={setDepartmentId}
+                  options={[
+                    { value: "", label: "Unassigned" },
+                    ...departments.map((d) => ({
+                      value: d.id,
+                      label: `${d.name} (${d.org_type})`,
+                    })),
+                  ]}
+                />
               ) : (
                 <input id="p-dept" value={initialProfile.department_name || "Unassigned"} disabled />
               )}

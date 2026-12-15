@@ -4,10 +4,12 @@ import { syncFleetUser, type FleetUserRow } from "@/lib/db";
 
 export type UserRole = FleetUserRow["role"];
 
-export const ADMIN_MANAGER_ROLES: UserRole[] = ["fleet_officer", "it_admin"];
+export const SUPERVISORY_ROLES: UserRole[] = ["supervisory_admin"];
+export const ADMIN_MANAGER_ROLES: UserRole[] = ["fleet_officer", "it_admin", "supervisory_admin"];
 export const ADMIN_VIEW_ROLES: UserRole[] = [
   "fleet_officer",
   "it_admin",
+  "supervisory_admin",
   "department_head",
   "management_auditor",
 ];

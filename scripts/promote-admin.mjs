@@ -6,12 +6,13 @@ const ALLOWED_ROLES = new Set([
   "department_head",
   "management_auditor",
   "it_admin",
+  "supervisory_admin",
 ]);
 
 async function main() {
   const [, , emailArg, roleArg = "it_admin"] = process.argv;
   if (!emailArg || !ALLOWED_ROLES.has(roleArg)) {
-    console.error("Usage: npm run admin:promote -- <email> [driver|fleet_officer|department_head|management_auditor|it_admin]");
+    console.error("Usage: npm run admin:promote -- <email> [driver|fleet_officer|department_head|management_auditor|it_admin|supervisory_admin]");
     process.exit(1);
   }
 

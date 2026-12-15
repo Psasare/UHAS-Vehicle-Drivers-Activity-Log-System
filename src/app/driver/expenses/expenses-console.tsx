@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { compressImageFile } from "@/lib/offline/image-compress";
 import { enqueueOfflineMutation } from "@/lib/offline/sync-client";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 interface VehicleOption {
   id: string;
@@ -199,34 +200,34 @@ export function ExpensesConsole() {
           <form onSubmit={handleSubmit}>
             <div className="field">
               <label htmlFor="ex-veh">Assigned vehicle</label>
-              <select
+              <SelectMenu
                 id="ex-veh"
                 required
                 value={vehicleId}
-                onChange={(e) => {
-                  setVehicleId(e.target.value);
-                  const v = vehicles.find((x) => x.id === e.target.value);
+                onChange={(val) => {
+                  setVehicleId(val);
+                  const v = vehicles.find((x) => x.id === val);
                   if (v) setOdometerKm(v.current_odometer_km);
                 }}
-              >
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.registration_number} - {v.make} {v.model}
-                  </option>
-                ))}
-              </select>
+                options={vehicles.map((v) => ({
+                  value: v.id,
+                  label: `${v.registration_number} - ${v.make} ${v.model}`,
+                }))}
+              />
             </div>
 
             <div className="form-grid">
               <div className="field">
                 <label htmlFor="ex-type">Category</label>
-                <select id="ex-type" value={workType} onChange={(e) => setWorkType(e.target.value)}>
-                  {EXPENSE_CATEGORIES.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+                <SelectMenu
+                  id="ex-type"
+                  value={workType}
+                  onChange={setWorkType}
+                  options={EXPENSE_CATEGORIES.map((c) => ({
+                    value: c.value,
+                    label: c.label,
+                  }))}
+                />
               </div>
               {workType !== "driver_issue_report" && (
                 <div className="field">

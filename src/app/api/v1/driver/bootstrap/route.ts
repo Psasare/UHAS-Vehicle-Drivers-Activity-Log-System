@@ -31,7 +31,7 @@ export async function GET() {
          AND (
            v.assigned_driver_id = $1
            OR v.assigned_department_id = $2
-           OR $3 IN ('fleet_officer', 'it_admin')
+           OR $3 IN ('fleet_officer', 'it_admin', 'supervisory_admin')
          )
        ORDER BY (v.assigned_driver_id = $1) DESC, v.registration_number ASC`,
       [user.id, user.department_id, user.role]

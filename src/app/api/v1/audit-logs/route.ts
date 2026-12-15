@@ -6,7 +6,7 @@ import { buildAuditLogsCsv, isAuditCategory, queryAuditLogs } from "@/lib/audit-
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const authResult = await requireRole(["fleet_officer", "it_admin", "management_auditor"]);
+  const authResult = await requireRole(["fleet_officer", "it_admin", "supervisory_admin", "management_auditor"]);
   if (!authResult.ok) return authResult.response;
 
   const { searchParams } = new URL(request.url);

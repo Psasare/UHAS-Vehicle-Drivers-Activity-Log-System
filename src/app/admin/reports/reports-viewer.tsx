@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 import type { FleetReportData } from "@/lib/reports";
 
 export function ReportsViewer({
@@ -66,14 +67,15 @@ export function ReportsViewer({
             {canPickDepartment && (
               <div className="field">
                 <label htmlFor="r-dept">Department</label>
-                <select id="r-dept" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                  <option value="">All Departments</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
+                <SelectMenu
+                  id="r-dept"
+                  value={departmentId}
+                  onChange={setDepartmentId}
+                  options={[
+                    { value: "", label: "All Departments" },
+                    ...departments.map((d) => ({ value: d.id, label: d.name })),
+                  ]}
+                />
               </div>
             )}
           </div>

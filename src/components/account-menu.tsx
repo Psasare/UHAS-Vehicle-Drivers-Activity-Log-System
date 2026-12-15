@@ -52,7 +52,10 @@ export function AccountMenu({
           {
             label: "Fleet admin",
             Icon: <ShieldCheck size={15} />,
-            onClick: () => router.push(role === "it_admin" ? "/admin/users" : "/admin/vehicles"),
+            onClick: () =>
+              router.push(
+                role === "supervisory_admin" || role === "it_admin" ? "/admin/users" : "/admin/vehicles"
+              ),
           },
         ]
       : []),

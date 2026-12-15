@@ -86,7 +86,9 @@ export default async function DashboardPage() {
               <Link className="btn btn-hero-ghost" href="/driver/fuel">
                 Log fuel
               </Link>
-              {(fleetUser.role === "it_admin" || fleetUser.role === "fleet_officer") && (
+              {(fleetUser.role === "supervisory_admin" ||
+                fleetUser.role === "it_admin" ||
+                fleetUser.role === "fleet_officer") && (
                 <Link className="btn btn-hero-ghost" href="/admin/users">
                   Assign accounts
                 </Link>

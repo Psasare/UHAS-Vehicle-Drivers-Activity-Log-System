@@ -6,6 +6,7 @@ const ALLOWED_ROLES = new Set([
   "department_head",
   "management_auditor",
   "it_admin",
+  "supervisory_admin",
 ]);
 
 async function main() {
@@ -20,7 +21,7 @@ async function main() {
 
   if (!emailArg || !passwordArg || passwordArg.length < 8 || !ALLOWED_ROLES.has(roleArg)) {
     console.error(
-      'Usage: npm run admin:create -- <email> <password-min-8-chars> ["Full Name"] [it_admin|fleet_officer|driver|department_head|management_auditor]'
+      'Usage: npm run admin:create -- <email> <password-min-8-chars> ["Full Name"] [supervisory_admin|it_admin|fleet_officer|driver|department_head|management_auditor]'
     );
     process.exit(1);
   }

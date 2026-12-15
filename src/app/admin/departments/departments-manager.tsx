@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, Pencil, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 export interface DepartmentItem {
   id: string;
@@ -217,16 +218,17 @@ export function DepartmentsManager({
                             </div>
                             <div className="field" style={{ marginBottom: 0 }}>
                               <label htmlFor={`dept-type-${d.id}`}>Category</label>
-                              <select
+                              <SelectMenu
                                 id={`dept-type-${d.id}`}
                                 value={editOrgType}
-                                onChange={(e) => setEditOrgType(e.target.value)}
-                              >
-                                <option value="department">Department</option>
-                                <option value="unit">Unit</option>
-                                <option value="directorate">Directorate</option>
-                                <option value="institute">Institute</option>
-                              </select>
+                                onChange={setEditOrgType}
+                                options={[
+                                  { value: "department", label: "Department" },
+                                  { value: "unit", label: "Unit" },
+                                  { value: "directorate", label: "Directorate" },
+                                  { value: "institute", label: "Institute" },
+                                ]}
+                              />
                             </div>
                             <div className="field" style={{ marginBottom: 0 }}>
                               <label htmlFor={`dept-code-${d.id}`}>Short Code</label>

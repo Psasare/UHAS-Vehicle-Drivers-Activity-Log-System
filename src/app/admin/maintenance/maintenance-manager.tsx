@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Wrench, XCircle } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { SelectMenu } from "@/components/ui/select-menu";
 
 export interface AdminMaintenanceEntry {
   id: string;
@@ -140,28 +141,36 @@ export function MaintenanceManager({
               <div className="form-grid">
                 <div className="field">
                   <label htmlFor="m-veh">Vehicle</label>
-                  <select id="m-veh" required value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-                    {vehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.registration_number} - {v.make} {v.model}
-                      </option>
-                    ))}
-                  </select>
+                  <SelectMenu
+                    id="m-veh"
+                    required
+                    value={vehicleId}
+                    onChange={setVehicleId}
+                    options={vehicles.map((v) => ({
+                      value: v.id,
+                      label: `${v.registration_number} - ${v.make} ${v.model}`,
+                    }))}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="m-type">Work Type</label>
-                  <select id="m-type" value={workType} onChange={(e) => setWorkType(e.target.value)}>
-                    <option value="routine_service">Routine Service</option>
-                    <option value="repair">Repair</option>
-                    <option value="tyres">Tyres</option>
-                    <option value="battery">Battery</option>
-                    <option value="car_wash">Car Wash &amp; Cleaning</option>
-                    <option value="tolls_parking">Tolls &amp; Parking</option>
-                    <option value="lubricants_fluids">Lubricants &amp; Fluids</option>
-                    <option value="spare_parts">Spare Parts</option>
-                    <option value="daily_expense">Other Daily Expense</option>
-                    <option value="other">Other</option>
-                  </select>
+                  <SelectMenu
+                    id="m-type"
+                    value={workType}
+                    onChange={setWorkType}
+                    options={[
+                      { value: "routine_service", label: "Routine Service" },
+                      { value: "repair", label: "Repair" },
+                      { value: "tyres", label: "Tyres" },
+                      { value: "battery", label: "Battery" },
+                      { value: "car_wash", label: "Car Wash & Cleaning" },
+                      { value: "tolls_parking", label: "Tolls & Parking" },
+                      { value: "lubricants_fluids", label: "Lubricants & Fluids" },
+                      { value: "spare_parts", label: "Spare Parts" },
+                      { value: "daily_expense", label: "Other Daily Expense" },
+                      { value: "other", label: "Other" },
+                    ]}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="m-cost">Cost (GHS)</label>
