@@ -2,7 +2,8 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, MapPin, RefreshCw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronUp, MapPin, RefreshCw, ShieldAlert } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { SelectMenu } from "@/components/ui/select-menu";
 import type { AdminShiftActivity } from "@/app/api/v1/activities/route";
@@ -39,11 +40,14 @@ export function ActivitiesViewer({
   initialShifts,
   departments,
   canPickDepartment,
+  canManage,
 }: {
   initialShifts: AdminShiftActivity[];
   departments: { id: string; name: string }[];
   canPickDepartment: boolean;
+  canManage: boolean;
 }) {
+  const router = useRouter();
   const [shifts, setShifts] = useState(initialShifts);
   const [statusFilter, setStatusFilter] = useState<"all" | "open" | "closed" | "flagged_unclosed">("all");
   const [problemsOnly, setProblemsOnly] = useState(false);
@@ -54,6 +58,64 @@ export function ActivitiesViewer({
   const [expandedId, setExpandedId] = useState<string | null>(initialShifts[0]?.id ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [closingShift, setClosingShift] = useState<AdminShiftActivity | null>(null);
+  const [closeOdometer, setCloseOdometer] = useState("");
+  const [closeReason, setCloseReason] = useState("");
+  const [savingClose, setSavingClose] = useState(false);
+
+  function startForceClose(shift: AdminShiftActivity) {
+    setError(null);
+    setNotice(null);
+    if (closingShift?.id === shift.id) {
+      setClosingShift(null);
+      return;
+    }
+    const maxTripOdo = shift.trips.reduce((max, t) => {
+      const endVal = t.end_odometer_km ? Number(t.end_odometer_km) : Number(t.start_odometer_km);
+      return Number.isFinite(endVal) && endVal > max ? endVal : max;
+    }, Number(shift.opening_odometer_km));
+    setClosingShift(shift);
+    setCloseOdometer(String(maxTripOdo));
+    setCloseReason("");
+  }
+
+  async function handleForceClose(e: React.FormEvent) {
+    e.preventDefault();
+    if (!closingShift) return;
+    setError(null);
+    setNotice(null);
+    setSavingClose(true);
+    try {
+      const res = await fetch(`/api/v1/shifts/${closingShift.id}/force-close`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          closing_odometer_km: Number(closeOdometer),
+          reason: closeReason.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Could not force-close shift.");
+        return;
+      }
+      const cancelledSuffix =
+        json.cancelled_trips_count > 0
+          ? ` (${json.cancelled_trips_count} in-progress trip${json.cancelled_trips_count === 1 ? "" : "s"} cancelled).`
+          : ".";
+      setNotice(
+        `Force-closed shift for ${closingShift.driver_name} on ${closingShift.vehicle_registration}${cancelledSuffix}`
+      );
+      setClosingShift(null);
+      setCloseReason("");
+      await fetchActivities();
+      router.refresh();
+    } finally {
+      setSavingClose(false);
+    }
+  }
 
   async function fetchActivities(overrides?: {
     status?: "all" | "open" | "closed" | "flagged_unclosed";
@@ -260,6 +322,7 @@ export function ActivitiesViewer({
         </form>
 
         {error && <p className="error">{error}</p>}
+        {notice && <p style={{ color: "var(--uhas-emerald-600)", fontWeight: 600 }}>{notice}</p>}
 
         <div className="table-wrap">
           <table>
@@ -349,17 +412,85 @@ export function ActivitiesViewer({
                           </span>
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: "6px 10px", fontSize: "0.8rem" }}
-                            onClick={() => setExpandedId(isExpanded ? null : shift.id)}
-                          >
-                            {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                            <span>{isExpanded ? "Hide" : "Details"}</span>
-                          </button>
+                          <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: "6px 10px", fontSize: "0.8rem" }}
+                              onClick={() => setExpandedId(isExpanded ? null : shift.id)}
+                            >
+                              {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                              <span>{isExpanded ? "Hide" : "Details"}</span>
+                            </button>
+                            {canManage && shift.status !== "closed" && (
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                style={{ padding: "6px 10px", fontSize: "0.78rem", whiteSpace: "nowrap" }}
+                                onClick={() => startForceClose(shift)}
+                              >
+                                <ShieldAlert size={14} />
+                                <span>{closingShift?.id === shift.id ? "Cancel" : "Force-close"}</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
+
+                      {canManage && closingShift?.id === shift.id && (
+                        <tr>
+                          <td colSpan={7} style={{ background: "#fef2f2", padding: "16px 20px" }}>
+                            <form onSubmit={handleForceClose}>
+                              <div style={{ marginBottom: 10, fontSize: "0.88rem", color: "#991b1b" }}>
+                                <strong>
+                                  Force-close shift for {shift.driver_name} ({shift.vehicle_registration})
+                                </strong>
+                                <div style={{ fontSize: "0.8rem", marginTop: 2 }}>
+                                  Unblocks the driver and vehicle for future check-ins and cancels any trip still in
+                                  progress. Opening odometer: {shift.opening_odometer_km} km.
+                                </div>
+                              </div>
+                              <div className="form-grid-3" style={{ marginBottom: 12 }}>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`fc-odo-${shift.id}`}>Closing Odometer (km)</label>
+                                  <input
+                                    id={`fc-odo-${shift.id}`}
+                                    type="number"
+                                    step="0.1"
+                                    min={Number(shift.opening_odometer_km)}
+                                    required
+                                    value={closeOdometer}
+                                    onChange={(e) => setCloseOdometer(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0, gridColumn: "span 2" }}>
+                                  <label htmlFor={`fc-reason-${shift.id}`}>Admin Reason / Note</label>
+                                  <input
+                                    id={`fc-reason-${shift.id}`}
+                                    required
+                                    minLength={3}
+                                    value={closeReason}
+                                    onChange={(e) => setCloseReason(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                              <div className="row" style={{ gap: 8 }}>
+                                <button type="submit" className="btn btn-danger" disabled={savingClose}>
+                                  {savingClose ? "Closing shift..." : "Confirm force-close"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  disabled={savingClose}
+                                  onClick={() => setClosingShift(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
+                      )}
 
                       {isExpanded && (
                         <tr>
@@ -463,17 +594,27 @@ export function ActivitiesViewer({
                                               )}
                                             </td>
                                             <td>
-                                              <span
-                                                className={
-                                                  trip.status === "completed"
-                                                    ? "badge"
-                                                    : trip.status === "in_progress"
-                                                      ? "badge badge-warn"
-                                                      : "badge badge-muted"
-                                                }
-                                              >
-                                                {trip.status.replaceAll("_", " ")}
-                                              </span>
+                                              <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+                                                <span
+                                                  className={
+                                                    trip.status === "completed"
+                                                      ? "badge"
+                                                      : trip.status === "in_progress"
+                                                        ? "badge badge-warn"
+                                                        : "badge badge-muted"
+                                                  }
+                                                >
+                                                  {trip.status.replaceAll("_", " ")}
+                                                </span>
+                                                <Link
+                                                  href={`/admin/tracking?trip=${trip.id}`}
+                                                  className="btn btn-secondary"
+                                                  style={{ padding: "4px 8px", fontSize: "0.74rem", whiteSpace: "nowrap" }}
+                                                >
+                                                  <MapPin size={13} />
+                                                  <span>Map</span>
+                                                </Link>
+                                              </div>
                                             </td>
                                           </tr>
                                         ))}

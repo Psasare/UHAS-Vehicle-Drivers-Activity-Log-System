@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth/server";
+import { ADMIN_MANAGER_ROLES } from "@/lib/auth/rbac";
 import { query, syncFleetUser } from "@/lib/db";
 import type { AdminShiftActivity, ShiftTripSummary } from "@/app/api/v1/activities/route";
 import { ActivitiesViewer } from "./activities-viewer";
@@ -89,6 +90,7 @@ export default async function AdminActivitiesPage() {
       initialShifts={initialShifts}
       departments={deptsRes.rows}
       canPickDepartment={!isDeptScoped}
+      canManage={ADMIN_MANAGER_ROLES.includes(user.role)}
     />
   );
 }
