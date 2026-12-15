@@ -2,6 +2,8 @@
 
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Archive, Pencil, X } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 export interface VehicleItem {
   id: string;
@@ -412,23 +414,26 @@ export function VehiclesManager({
                       <td>{v.next_service_due_date || <span className="muted">Not set</span>}</td>
                       {canManage && (
                         <td>
-                          <div className="row" style={{ gap: 6 }}>
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                              type="button"
-                              onClick={() => (editingId === v.id ? setEditingId(null) : startEdit(v))}
-                            >
-                              {editingId === v.id ? "Close" : "Edit"}
-                            </button>
-                            <button
-                              className="btn btn-danger"
-                              type="button"
-                              onClick={() => handleArchive(v.id, v.registration_number)}
-                            >
-                              Archive
-                            </button>
-                          </div>
+                          <DropdownMenu
+                            ariaLabel={`Actions for ${v.registration_number}`}
+                            options={[
+                              {
+                                label: editingId === v.id ? "Close editor" : "Edit vehicle",
+                                Icon: editingId === v.id ? <X size={15} /> : <Pencil size={15} />,
+                                onClick: () => (editingId === v.id ? setEditingId(null) : startEdit(v)),
+                              },
+                              {
+                                label: "Archive vehicle",
+                                Icon: <Archive size={15} />,
+                                tone: "danger",
+                                onClick: () => {
+                                  void handleArchive(v.id, v.registration_number);
+                                },
+                              },
+                            ]}
+                          >
+                            Actions
+                          </DropdownMenu>
                         </td>
                       )}
                     </tr>

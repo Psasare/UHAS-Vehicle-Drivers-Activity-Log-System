@@ -3,6 +3,8 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Archive, Pencil, X } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 export interface DepartmentItem {
   id: string;
@@ -176,19 +178,26 @@ export function DepartmentsManager({
                     <td>{d.code ? <code>{d.code}</code> : <span className="muted">None</span>}</td>
                     {canManage && (
                       <td>
-                        <div className="row" style={{ gap: 6 }}>
-                          <button
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                            type="button"
-                            onClick={() => (editingId === d.id ? setEditingId(null) : startEdit(d))}
-                          >
-                            {editingId === d.id ? "Close" : "Edit"}
-                          </button>
-                          <button className="btn btn-danger" type="button" onClick={() => handleArchive(d.id)}>
-                            Archive
-                          </button>
-                        </div>
+                        <DropdownMenu
+                          ariaLabel={`Actions for ${d.name}`}
+                          options={[
+                            {
+                              label: editingId === d.id ? "Close editor" : "Edit unit",
+                              Icon: editingId === d.id ? <X size={15} /> : <Pencil size={15} />,
+                              onClick: () => (editingId === d.id ? setEditingId(null) : startEdit(d)),
+                            },
+                            {
+                              label: "Archive unit",
+                              Icon: <Archive size={15} />,
+                              tone: "danger",
+                              onClick: () => {
+                                void handleArchive(d.id);
+                              },
+                            },
+                          ]}
+                        >
+                          Actions
+                        </DropdownMenu>
                       </td>
                     )}
                   </tr>

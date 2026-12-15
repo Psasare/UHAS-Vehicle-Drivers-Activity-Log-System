@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Lock, Pencil, Unlock, UserCog } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import type { UserRole } from "@/lib/auth/rbac";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 
@@ -589,32 +591,39 @@ export function UsersManager({
                     </td>
                     <td>
                       {isSelf ? (
-                        <Link
-                          href="/profile"
-                          className="btn btn-secondary"
-                          style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+                        <DropdownMenu
+                          ariaLabel={`Actions for ${u.full_name}`}
+                          options={[
+                            {
+                              label: "Edit my profile",
+                              Icon: <UserCog size={15} />,
+                              onClick: () => router.push("/profile"),
+                            },
+                          ]}
                         >
-                          Edit my profile
-                        </Link>
+                          Actions
+                        </DropdownMenu>
                       ) : canModifyTarget ? (
-                        <div className="row" style={{ gap: 6 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
-                            onClick={() => startEditUser(u)}
-                          >
-                            Edit details
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
-                            onClick={() => handleToggleDisable(u)}
-                          >
-                            {u.is_disabled ? "Enable" : "Disable"}
-                          </button>
-                        </div>
+                        <DropdownMenu
+                          ariaLabel={`Actions for ${u.full_name}`}
+                          options={[
+                            {
+                              label: "Edit details",
+                              Icon: <Pencil size={15} />,
+                              onClick: () => startEditUser(u),
+                            },
+                            {
+                              label: u.is_disabled ? "Re-enable account" : "Disable account",
+                              Icon: u.is_disabled ? <Unlock size={15} /> : <Lock size={15} />,
+                              tone: u.is_disabled ? "default" : "danger",
+                              onClick: () => {
+                                void handleToggleDisable(u);
+                              },
+                            },
+                          ]}
+                        >
+                          Actions
+                        </DropdownMenu>
                       ) : (
                         <span className="muted" style={{ fontSize: "0.8rem" }}>
                           IT Admin only

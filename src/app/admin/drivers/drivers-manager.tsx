@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Archive, Pencil } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 export interface DriverItem {
   id: string;
@@ -443,23 +445,26 @@ export function DriversManager({
                     </td>
                     {canManage && (
                       <td>
-                        <div className="row" style={{ gap: 6 }}>
-                          <button
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
-                            type="button"
-                            onClick={() => startEditDriver(d)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="btn btn-danger"
-                            type="button"
-                            onClick={() => handleArchive(d.id, d.full_name)}
-                          >
-                            Archive
-                          </button>
-                        </div>
+                        <DropdownMenu
+                          ariaLabel={`Actions for ${d.full_name}`}
+                          options={[
+                            {
+                              label: "Edit driver",
+                              Icon: <Pencil size={15} />,
+                              onClick: () => startEditDriver(d),
+                            },
+                            {
+                              label: "Archive driver",
+                              Icon: <Archive size={15} />,
+                              tone: "danger",
+                              onClick: () => {
+                                void handleArchive(d.id, d.full_name);
+                              },
+                            },
+                          ]}
+                        >
+                          Actions
+                        </DropdownMenu>
                       </td>
                     )}
                   </tr>
