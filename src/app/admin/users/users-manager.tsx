@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Pencil, Unlock, UserCog } from "lucide-react";
+import { Lock, Pencil, Trash2, Unlock, UserCog, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
 import type { UserRole } from "@/lib/auth/rbac";
-import { ROLE_LABELS } from "@/lib/auth/roles";
+import { PROTECTED_ADMIN_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
 
 export interface AdminUserItem {
   id: string;
@@ -57,6 +57,7 @@ export function UsersManager({
   const [roleFilter, setRoleFilter] = useState<"all" | "admins" | "drivers" | "oversight">("all");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tableError, setTableError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [createdBanner, setCreatedBanner] = useState<{
     fullName: string;
@@ -77,7 +78,7 @@ export function UsersManager({
   const [licenseClass, setLicenseClass] = useState("");
   const [licenseExpiryDate, setLicenseExpiryDate] = useState("");
 
-  // Edit user/driver personal details state
+  // Inline edit user personal details state
   const [editingUser, setEditingUser] = useState<AdminUserItem | null>(null);
   const [editFullName, setEditFullName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -90,13 +91,20 @@ export function UsersManager({
   const [editLicExpiry, setEditLicExpiry] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const isSystemAdmin = currentUserRole === "it_admin";
-  const assignableRoles: UserRole[] = isSystemAdmin
-    ? ["driver", "fleet_officer", "department_head", "management_auditor", "it_admin"]
-    : ["driver", "department_head", "management_auditor"];
+  // Inline remove account confirmation state
+  const [confirmRemoveUser, setConfirmRemoveUser] = useState<AdminUserItem | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+
+  const isSupervisoryAdmin = currentUserRole === "supervisory_admin";
+  const canAssignAdmins = isSupervisoryAdmin || currentUserRole === "it_admin";
+  const assignableRoles: UserRole[] = isSupervisoryAdmin
+    ? ["driver", "fleet_officer", "department_head", "management_auditor", "it_admin", "supervisory_admin"]
+    : canAssignAdmins
+      ? ["driver", "fleet_officer", "department_head", "management_auditor", "it_admin"]
+      : ["driver", "department_head", "management_auditor"];
 
   async function refreshUsers() {
-    const res = await fetch("/api/v1/users");
+    const res = await fetch("/api/v1/users", { cache: "no-store" });
     if (res.ok) {
       const data = await res.json();
       setUsers(data.users);
@@ -105,8 +113,13 @@ export function UsersManager({
   }
 
   function startEditUser(u: AdminUserItem) {
-    setError(null);
+    setTableError(null);
     setNotice(null);
+    setConfirmRemoveUser(null);
+    if (editingUser?.id === u.id) {
+      setEditingUser(null);
+      return;
+    }
     setEditingUser(u);
     setEditFullName(u.full_name || "");
     setEditPhone(u.phone_number || "");
@@ -122,7 +135,7 @@ export function UsersManager({
   async function handleSaveEditUser(e: React.FormEvent) {
     e.preventDefault();
     if (!editingUser) return;
-    setError(null);
+    setTableError(null);
     setNotice(null);
     setSavingEdit(true);
 
@@ -148,7 +161,7 @@ export function UsersManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not update personal details.");
+        setTableError(data.error || "Could not update personal details.");
         return;
       }
 
@@ -211,7 +224,7 @@ export function UsersManager({
   }
 
   async function handleToggleDisable(user: AdminUserItem) {
-    setError(null);
+    setTableError(null);
     setNotice(null);
     const res = await fetch(`/api/v1/users/${user.id}`, {
       method: "PATCH",
@@ -220,14 +233,37 @@ export function UsersManager({
     });
     if (!res.ok) {
       const data = await res.json();
-      setError(data.error || "Could not update user status.");
+      setTableError(data.error || "Could not update user status.");
       return;
     }
+    setNotice(`${user.full_name} has been ${user.is_disabled ? "re-enabled" : "disabled"}.`);
     await refreshUsers();
   }
 
+  async function handleRemoveUser(user: AdminUserItem) {
+    setTableError(null);
+    setNotice(null);
+    setRemovingId(user.id);
+    try {
+      const res = await fetch(`/api/v1/users/${user.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTableError(data.error || "Could not remove user account.");
+        return;
+      }
+      setConfirmRemoveUser(null);
+      if (editingUser?.id === user.id) setEditingUser(null);
+      setNotice(`Removed account for ${user.full_name}.`);
+      await refreshUsers();
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
   const filteredUsers = users.filter((u) => {
-    if (roleFilter === "admins") return u.role === "it_admin" || u.role === "fleet_officer";
+    if (roleFilter === "admins") return PROTECTED_ADMIN_ROLES.has(u.role);
     if (roleFilter === "drivers") return u.role === "driver";
     if (roleFilter === "oversight") return u.role === "department_head" || u.role === "management_auditor";
     return true;
@@ -235,131 +271,6 @@ export function UsersManager({
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
-      {editingUser && (
-        <div className="card" style={{ borderColor: "var(--accent-primary)" }}>
-          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-            <div>
-              <h2 style={{ margin: "0 0 4px" }}>
-                Edit personal details: {editingUser.full_name} ({ROLE_LABELS[editingUser.role]})
-              </h2>
-              <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
-                Update name, contact details, staff ID, gender, department, and status.
-              </p>
-            </div>
-            <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)}>
-              Cancel
-            </button>
-          </div>
-
-          <form onSubmit={handleSaveEditUser}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="eu-name">Full Name</label>
-                <input
-                  id="eu-name"
-                  required
-                  value={editFullName}
-                  onChange={(e) => setEditFullName(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="eu-phone">Phone Number</label>
-                <input id="eu-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="eu-staff">Staff ID</label>
-                <input id="eu-staff" value={editStaffId} onChange={(e) => setEditStaffId(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="eu-gender">Gender</label>
-                <SelectMenu
-                  id="eu-gender"
-                  value={editGender}
-                  onChange={setEditGender}
-                  options={[
-                    { value: "", label: "Not specified" },
-                    { value: "male", label: "Male" },
-                    { value: "female", label: "Female" },
-                    { value: "other", label: "Other" },
-                    { value: "prefer_not_to_say", label: "Prefer not to say" },
-                  ]}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="eu-dept">
-                  Unit / Department / Institute {editingUser.role === "driver" ? "(required)" : ""}
-                </label>
-                <SelectMenu
-                  id="eu-dept"
-                  required={editingUser.role === "driver"}
-                  value={editDeptId}
-                  onChange={setEditDeptId}
-                  options={[
-                    {
-                      value: "",
-                      label:
-                        editingUser.role === "driver"
-                          ? "Select a unit, department, or institute"
-                          : "Unassigned",
-                    },
-                    ...departments.map((d) => ({
-                      value: d.id,
-                      label: `${d.name} (${d.org_type})`,
-                    })),
-                  ]}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="eu-status">Account Status</label>
-                <SelectMenu
-                  id="eu-status"
-                  value={editStatus}
-                  onChange={setEditStatus}
-                  options={[
-                    { value: "active", label: "Active" },
-                    { value: "on_leave", label: "On Leave" },
-                    { value: "suspended", label: "Suspended" },
-                  ]}
-                />
-              </div>
-
-              {editingUser.role === "driver" && (
-                <>
-                  <div className="field">
-                    <label htmlFor="eu-lic">License Number</label>
-                    <input id="eu-lic" value={editLicNumber} onChange={(e) => setEditLicNumber(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="eu-lic-class">License Class</label>
-                    <input id="eu-lic-class" value={editLicClass} onChange={(e) => setEditLicClass(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="eu-lic-exp">License Expiry</label>
-                    <input
-                      id="eu-lic-exp"
-                      type="date"
-                      value={editLicExpiry}
-                      onChange={(e) => setEditLicExpiry(e.target.value)}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-
-            {error && <p className="error">{error}</p>}
-
-            <div className="row" style={{ gap: 10 }}>
-              <button className="btn" type="submit" disabled={savingEdit}>
-                {savingEdit ? "Saving..." : "Save personal details"}
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditingUser(null)}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
           <div>
@@ -399,7 +310,6 @@ export function UsersManager({
               <input
                 id="u-name"
                 required
-                placeholder="e.g. Kwame Mensah"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
               />
@@ -410,7 +320,6 @@ export function UsersManager({
                 id="u-email"
                 type="email"
                 required
-                placeholder="name@uhas.edu.gh"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -422,7 +331,6 @@ export function UsersManager({
                 type="text"
                 required
                 minLength={8}
-                placeholder="Enter or generate password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -467,7 +375,6 @@ export function UsersManager({
               <label htmlFor="u-phone">Phone Number (optional)</label>
               <input
                 id="u-phone"
-                placeholder="0240000000"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
               />
@@ -476,7 +383,6 @@ export function UsersManager({
               <label htmlFor="u-staff">Staff ID (optional)</label>
               <input
                 id="u-staff"
-                placeholder="UHAS-STF-001"
                 value={staffId}
                 onChange={(e) => setStaffId(e.target.value)}
               />
@@ -488,7 +394,6 @@ export function UsersManager({
                   <label htmlFor="u-lic">License Number (optional)</label>
                   <input
                     id="u-lic"
-                    placeholder="GHA-DL-123456"
                     value={licenseNumber}
                     onChange={(e) => setLicenseNumber(e.target.value)}
                   />
@@ -497,7 +402,6 @@ export function UsersManager({
                   <label htmlFor="u-lic-class">License Class (optional)</label>
                   <input
                     id="u-lic-class"
-                    placeholder="C / D"
                     value={licenseClass}
                     onChange={(e) => setLicenseClass(e.target.value)}
                   />
@@ -515,7 +419,7 @@ export function UsersManager({
             )}
           </div>
 
-          {error && !editingUser && <p className="error">{error}</p>}
+          {error && <p className="error">{error}</p>}
 
           {createdBanner && (
             <div className="card status-banner-ok" style={{ padding: "14px 16px", marginTop: 8 }}>
@@ -550,7 +454,12 @@ export function UsersManager({
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
-          <h2 style={{ margin: 0 }}>System User Accounts ({filteredUsers.length})</h2>
+          <div>
+            <h2 style={{ margin: "0 0 4px" }}>System User Accounts ({filteredUsers.length})</h2>
+            <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
+              Only a Supervisory Admin can edit, disable, or remove administrator accounts.
+            </p>
+          </div>
           <div className="row" style={{ gap: 6 }}>
             {(
               [
@@ -572,6 +481,8 @@ export function UsersManager({
           </div>
         </div>
 
+        {tableError && <p className="error">{tableError}</p>}
+
         <div className="table-wrap">
           <table>
             <thead>
@@ -586,72 +497,270 @@ export function UsersManager({
             <tbody>
               {filteredUsers.map((u) => {
                 const isSelf = u.id === currentUserId;
+                const isProtectedAdmin = PROTECTED_ADMIN_ROLES.has(u.role);
                 const canModifyTarget =
-                  !isSelf && (isSystemAdmin || (u.role !== "it_admin" && u.role !== "fleet_officer"));
+                  !isSelf &&
+                  u.role !== "supervisory_admin" &&
+                  (isSupervisoryAdmin || !isProtectedAdmin);
+                const isEditingRow = editingUser?.id === u.id;
+                const isConfirmingRemove = confirmRemoveUser?.id === u.id;
+
                 return (
-                  <tr
-                    key={u.id}
-                    style={editingUser?.id === u.id ? { background: "var(--bg-surface-subtle)" } : undefined}
-                  >
-                    <td>
-                      <strong>{u.full_name}</strong>
-                      <div className="muted" style={{ fontSize: "0.82rem" }}>
-                        {u.email || "-"}
-                        {u.phone_number ? ` · ${u.phone_number}` : ""}
-                        {u.staff_id ? ` · ${u.staff_id}` : ""}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="badge">{ROLE_LABELS[u.role]}</span>
-                    </td>
-                    <td>{u.department_name || <span className="muted">-</span>}</td>
-                    <td>
-                      <span className={u.is_disabled ? "badge badge-warn" : "badge"}>
-                        {u.is_disabled ? "disabled" : u.account_status}
-                      </span>
-                    </td>
-                    <td>
-                      {isSelf ? (
-                        <DropdownMenu
-                          ariaLabel={`Actions for ${u.full_name}`}
-                          options={[
-                            {
-                              label: "Edit my profile",
-                              Icon: <UserCog size={15} />,
-                              onClick: () => router.push("/profile"),
-                            },
-                          ]}
-                        >
-                          Actions
-                        </DropdownMenu>
-                      ) : canModifyTarget ? (
-                        <DropdownMenu
-                          ariaLabel={`Actions for ${u.full_name}`}
-                          options={[
-                            {
-                              label: "Edit details",
-                              Icon: <Pencil size={15} />,
-                              onClick: () => startEditUser(u),
-                            },
-                            {
-                              label: u.is_disabled ? "Re-enable account" : "Disable account",
-                              Icon: u.is_disabled ? <Unlock size={15} /> : <Lock size={15} />,
-                              tone: u.is_disabled ? "default" : "danger",
-                              onClick: () => {
-                                void handleToggleDisable(u);
-                              },
-                            },
-                          ]}
-                        >
-                          Actions
-                        </DropdownMenu>
-                      ) : (
-                        <span className="muted" style={{ fontSize: "0.8rem" }}>
-                          IT Admin only
+                  <Fragment key={u.id}>
+                    <tr style={isEditingRow ? { background: "var(--bg-surface-subtle)" } : undefined}>
+                      <td>
+                        <strong>{u.full_name}</strong>
+                        <div className="muted" style={{ fontSize: "0.82rem" }}>
+                          {u.email || "-"}
+                          {u.phone_number ? ` · ${u.phone_number}` : ""}
+                          {u.staff_id ? ` · ${u.staff_id}` : ""}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={u.role === "supervisory_admin" ? "badge badge-warn" : "badge"}>
+                          {ROLE_LABELS[u.role]}
                         </span>
-                      )}
-                    </td>
-                  </tr>
+                      </td>
+                      <td>{u.department_name || <span className="muted">-</span>}</td>
+                      <td>
+                        <span className={u.is_disabled ? "badge badge-warn" : "badge"}>
+                          {u.is_disabled ? "disabled" : u.account_status}
+                        </span>
+                      </td>
+                      <td>
+                        {isSelf ? (
+                          <DropdownMenu
+                            ariaLabel={`Actions for ${u.full_name}`}
+                            options={[
+                              {
+                                label: "Edit my profile",
+                                Icon: <UserCog size={15} />,
+                                onClick: () => router.push("/profile"),
+                              },
+                            ]}
+                          >
+                            Actions
+                          </DropdownMenu>
+                        ) : canModifyTarget ? (
+                          <DropdownMenu
+                            ariaLabel={`Actions for ${u.full_name}`}
+                            options={[
+                              {
+                                label: isEditingRow ? "Close editor" : "Edit details",
+                                Icon: isEditingRow ? <X size={15} /> : <Pencil size={15} />,
+                                onClick: () => startEditUser(u),
+                              },
+                              {
+                                label: u.is_disabled ? "Re-enable account" : "Disable account",
+                                Icon: u.is_disabled ? <Unlock size={15} /> : <Lock size={15} />,
+                                tone: u.is_disabled ? "default" : "danger",
+                                onClick: () => {
+                                  void handleToggleDisable(u);
+                                },
+                              },
+                              {
+                                label: "Remove account",
+                                Icon: <Trash2 size={15} />,
+                                tone: "danger",
+                                onClick: () => {
+                                  setEditingUser(null);
+                                  setTableError(null);
+                                  setConfirmRemoveUser(u);
+                                },
+                              },
+                            ]}
+                          >
+                            Actions
+                          </DropdownMenu>
+                        ) : (
+                          <span className="badge badge-muted">
+                            {u.role === "supervisory_admin" ? "Protected" : "Supervisory Admin only"}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+
+                    {isEditingRow && (
+                      <tr>
+                        <td colSpan={5} style={{ background: "#f7faf8", padding: "18px 20px" }}>
+                          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+                            <div>
+                              <strong style={{ fontSize: "0.96rem", color: "var(--uhas-forest-900)" }}>
+                                Edit personal details: {u.full_name} ({ROLE_LABELS[u.role]})
+                              </strong>
+                              <div className="muted" style={{ fontSize: "0.82rem" }}>
+                                Role is locked after creation. Update personal details, department, or status below.
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+                              onClick={() => setEditingUser(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+
+                          <form onSubmit={handleSaveEditUser}>
+                            <div className="form-grid" style={{ marginBottom: 12 }}>
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label htmlFor={`eu-name-${u.id}`}>Full Name</label>
+                                <input
+                                  id={`eu-name-${u.id}`}
+                                  required
+                                  value={editFullName}
+                                  onChange={(e) => setEditFullName(e.target.value)}
+                                />
+                              </div>
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label htmlFor={`eu-phone-${u.id}`}>Phone Number</label>
+                                <input
+                                  id={`eu-phone-${u.id}`}
+                                  value={editPhone}
+                                  onChange={(e) => setEditPhone(e.target.value)}
+                                />
+                              </div>
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label htmlFor={`eu-staff-${u.id}`}>Staff ID</label>
+                                <input
+                                  id={`eu-staff-${u.id}`}
+                                  value={editStaffId}
+                                  onChange={(e) => setEditStaffId(e.target.value)}
+                                />
+                              </div>
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label htmlFor={`eu-gender-${u.id}`}>Gender</label>
+                                <SelectMenu
+                                  id={`eu-gender-${u.id}`}
+                                  value={editGender}
+                                  onChange={setEditGender}
+                                  options={[
+                                    { value: "", label: "Not specified" },
+                                    { value: "male", label: "Male" },
+                                    { value: "female", label: "Female" },
+                                    { value: "other", label: "Other" },
+                                    { value: "prefer_not_to_say", label: "Prefer not to say" },
+                                  ]}
+                                />
+                              </div>
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label htmlFor={`eu-dept-${u.id}`}>
+                                  Unit / Department / Institute {u.role === "driver" ? "(required)" : ""}
+                                </label>
+                                <SelectMenu
+                                  id={`eu-dept-${u.id}`}
+                                  required={u.role === "driver"}
+                                  value={editDeptId}
+                                  onChange={setEditDeptId}
+                                  options={[
+                                    {
+                                      value: "",
+                                      label:
+                                        u.role === "driver"
+                                          ? "Select a unit, department, or institute"
+                                          : "Unassigned",
+                                    },
+                                    ...departments.map((d) => ({
+                                      value: d.id,
+                                      label: `${d.name} (${d.org_type})`,
+                                    })),
+                                  ]}
+                                />
+                              </div>
+                              <div className="field" style={{ marginBottom: 0 }}>
+                                <label htmlFor={`eu-status-${u.id}`}>Account Status</label>
+                                <SelectMenu
+                                  id={`eu-status-${u.id}`}
+                                  value={editStatus}
+                                  onChange={setEditStatus}
+                                  options={[
+                                    { value: "active", label: "Active" },
+                                    { value: "on_leave", label: "On Leave" },
+                                    { value: "suspended", label: "Suspended" },
+                                  ]}
+                                />
+                              </div>
+
+                              {u.role === "driver" && (
+                                <>
+                                  <div className="field" style={{ marginBottom: 0 }}>
+                                    <label htmlFor={`eu-lic-${u.id}`}>License Number</label>
+                                    <input
+                                      id={`eu-lic-${u.id}`}
+                                      value={editLicNumber}
+                                      onChange={(e) => setEditLicNumber(e.target.value)}
+                                    />
+                                  </div>
+                                  <div className="field" style={{ marginBottom: 0 }}>
+                                    <label htmlFor={`eu-lic-class-${u.id}`}>License Class</label>
+                                    <input
+                                      id={`eu-lic-class-${u.id}`}
+                                      value={editLicClass}
+                                      onChange={(e) => setEditLicClass(e.target.value)}
+                                    />
+                                  </div>
+                                  <div className="field" style={{ marginBottom: 0 }}>
+                                    <label htmlFor={`eu-lic-exp-${u.id}`}>License Expiry</label>
+                                    <input
+                                      id={`eu-lic-exp-${u.id}`}
+                                      type="date"
+                                      value={editLicExpiry}
+                                      onChange={(e) => setEditLicExpiry(e.target.value)}
+                                    />
+                                  </div>
+                                </>
+                              )}
+                            </div>
+
+                            <div className="row" style={{ gap: 10 }}>
+                              <button className="btn" type="submit" disabled={savingEdit}>
+                                {savingEdit ? "Saving..." : "Save personal details"}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                onClick={() => setEditingUser(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    )}
+
+                    {isConfirmingRemove && (
+                      <tr>
+                        <td colSpan={5} style={{ background: "#fef2f2", padding: "14px 18px" }}>
+                          <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                            <div style={{ fontSize: "0.86rem", color: "#991b1b" }}>
+                              <strong>Remove {u.full_name} ({ROLE_LABELS[u.role]})?</strong> This archives their user
+                              record, unassigns any vehicle, and deletes their login credentials permanently.
+                            </div>
+                            <div className="row" style={{ gap: 8 }}>
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                disabled={removingId === u.id}
+                                onClick={() => handleRemoveUser(u)}
+                              >
+                                {removingId === u.id ? "Removing..." : "Confirm remove"}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                disabled={removingId === u.id}
+                                onClick={() => setConfirmRemoveUser(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>

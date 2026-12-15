@@ -38,6 +38,7 @@ export default async function AdminUsersPage() {
        WHERE u.archived_at IS NULL
        ORDER BY
          CASE u.role
+           WHEN 'supervisory_admin' THEN 0
            WHEN 'it_admin' THEN 1
            WHEN 'fleet_officer' THEN 2
            WHEN 'department_head' THEN 3

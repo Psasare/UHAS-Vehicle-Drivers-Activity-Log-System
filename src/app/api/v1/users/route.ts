@@ -20,6 +20,7 @@ const ALL_ROLES = new Set<UserRole>([
   "department_head",
   "management_auditor",
   "it_admin",
+  "supervisory_admin",
 ]);
 
 const FLEET_OFFICER_ASSIGNABLE_ROLES = new Set<UserRole>([
@@ -57,6 +58,7 @@ export async function GET() {
      WHERE u.archived_at IS NULL
      ORDER BY
        CASE u.role
+         WHEN 'supervisory_admin' THEN 0
          WHEN 'it_admin' THEN 1
          WHEN 'fleet_officer' THEN 2
          WHEN 'department_head' THEN 3
@@ -96,13 +98,23 @@ export async function POST(request: Request) {
   }
   if (!role || !ALL_ROLES.has(role)) {
     return NextResponse.json(
-      { error: "role must be one of driver, fleet_officer, department_head, management_auditor, or it_admin." },
+      { error: "role must be one of driver, fleet_officer, department_head, management_auditor, it_admin, or supervisory_admin." },
       { status: 400 }
     );
   }
-  if (actor.role !== "it_admin" && !FLEET_OFFICER_ASSIGNABLE_ROLES.has(role)) {
+  if (role === "supervisory_admin" && actor.role !== "supervisory_admin") {
     return NextResponse.json(
-      { error: "Only an IT Admin can assign admin or fleet officer accounts." },
+      { error: "Only a Supervisory Admin can assign another Supervisory Admin account." },
+      { status: 403 }
+    );
+  }
+  if (
+    actor.role !== "supervisory_admin" &&
+    actor.role !== "it_admin" &&
+    !FLEET_OFFICER_ASSIGNABLE_ROLES.has(role)
+  ) {
+    return NextResponse.json(
+      { error: "Only a Supervisory Admin or IT Admin can assign admin or fleet officer accounts." },
       { status: 403 }
     );
   }

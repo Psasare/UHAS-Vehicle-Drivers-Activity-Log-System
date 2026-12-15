@@ -8,7 +8,8 @@ import {
   requireRole,
   type UserRole,
 } from "@/lib/auth/rbac";
-import { revokeNeonAuthSessions } from "@/lib/auth/provision";
+import { PROTECTED_ADMIN_ROLES } from "@/lib/auth/roles";
+import { revokeNeonAuthSessions, rollbackNeonAuthUser } from "@/lib/auth/provision";
 import { isUuid, optionalDateString, optionalString } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +20,25 @@ const ALL_ROLES = new Set<UserRole>([
   "department_head",
   "management_auditor",
   "it_admin",
+  "supervisory_admin",
 ]);
 
 const GENDERS = new Set(["male", "female", "other", "prefer_not_to_say"]);
 const ACCOUNT_STATUSES = new Set(["active", "on_leave", "suspended"]);
+
+function checkAdminModificationAccess(actorRole: UserRole, actorId: string, targetRole: UserRole, targetId: string) {
+  if (targetId === actorId) return null;
+
+  if (targetRole === "supervisory_admin") {
+    return "Supervisory Admin accounts cannot be edited or removed by other accounts.";
+  }
+
+  if (PROTECTED_ADMIN_ROLES.has(targetRole) && actorRole !== "supervisory_admin") {
+    return "Only a Supervisory Admin can edit, disable, or remove administrator accounts.";
+  }
+
+  return null;
+}
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const authResult = await requireRole(ADMIN_MANAGER_ROLES);
@@ -109,10 +125,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (role && role !== target.role) {
         return { kind: "role_locked" as const };
       }
-      if (actor.role !== "it_admin" && id !== actor.id) {
-        if (target.role === "it_admin" || target.role === "fleet_officer") {
-          return { kind: "forbidden" as const };
-        }
+
+      const accessError = checkAdminModificationAccess(actor.role, actor.id, target.role, id);
+      if (accessError) {
+        return { kind: "forbidden" as const, message: accessError };
       }
 
       const nextFullName = has("full_name") ? fullName! : target.full_name;
@@ -248,10 +264,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       );
     }
     if (updated.kind === "forbidden") {
-      return NextResponse.json(
-        { error: "Only an IT Admin can modify admin or fleet officer accounts." },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: updated.message }, { status: 403 });
     }
     if (updated.kind === "missing_department") {
       return NextResponse.json(
@@ -277,4 +290,122 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     throw err;
   }
+}
+
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const authResult = await requireRole(ADMIN_MANAGER_ROLES);
+  if (!authResult.ok) return authResult.response;
+
+  const actor = authResult.user;
+  const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Invalid user id." }, { status: 400 });
+  }
+  if (id === actor.id) {
+    return NextResponse.json({ error: "You cannot remove your own active account." }, { status: 400 });
+  }
+
+  let authUserToRemove: string | null = null;
+
+  const result = await withTransaction(async (client) => {
+    const existing = await client.query<{
+      id: string;
+      auth_user_id: string | null;
+      full_name: string;
+      email: string | null;
+      role: UserRole;
+      department_id: string | null;
+      account_status: string;
+      is_disabled: boolean;
+    }>(
+      `SELECT id, auth_user_id, full_name, email, role, department_id, account_status, is_disabled
+       FROM public.users
+       WHERE id = $1 AND archived_at IS NULL
+       LIMIT 1`,
+      [id]
+    );
+    if (!existing.rows[0]) return { kind: "not_found" as const };
+    const target = existing.rows[0];
+
+    const accessError = checkAdminModificationAccess(actor.role, actor.id, target.role, id);
+    if (accessError) {
+      return { kind: "forbidden" as const, message: accessError };
+    }
+
+    const openShift = await client.query(
+      `SELECT id FROM public.daily_shifts WHERE driver_id = $1 AND status = 'open' AND archived_at IS NULL LIMIT 1`,
+      [id]
+    );
+    if (openShift.rows[0]) {
+      return { kind: "open_shift" as const };
+    }
+
+    await client.query(
+      `UPDATE public.vehicles SET assigned_driver_id = NULL, updated_at = NOW() WHERE assigned_driver_id = $1`,
+      [id]
+    );
+
+    const archived = await client.query(
+      `UPDATE public.users
+       SET archived_at = NOW(),
+           is_disabled = TRUE,
+           account_status = 'suspended',
+           auth_user_id = NULL,
+           updated_at = NOW()
+       WHERE id = $1 AND archived_at IS NULL
+       RETURNING id, full_name, email, role, archived_at`,
+      [id]
+    );
+
+    authUserToRemove = target.auth_user_id;
+
+    await recordAuditLog(
+      {
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "USER_REMOVE",
+        entityType: "user",
+        entityId: id,
+        beforeData: {
+          full_name: target.full_name,
+          email: target.email,
+          role: target.role,
+          department_id: target.department_id,
+          account_status: target.account_status,
+          is_disabled: target.is_disabled,
+        },
+        afterData: {
+          full_name: target.full_name,
+          email: target.email,
+          role: target.role,
+          account_status: "suspended",
+          is_disabled: true,
+          archived_at: archived.rows[0]?.archived_at ?? new Date().toISOString(),
+        },
+        request,
+      },
+      client
+    );
+
+    return { kind: "ok" as const, user: archived.rows[0] };
+  });
+
+  if (result.kind === "not_found") {
+    return NextResponse.json({ error: "User account not found." }, { status: 404 });
+  }
+  if (result.kind === "forbidden") {
+    return NextResponse.json({ error: result.message }, { status: 403 });
+  }
+  if (result.kind === "open_shift") {
+    return NextResponse.json(
+      { error: "Cannot remove this account while the driver has an open shift." },
+      { status: 409 }
+    );
+  }
+
+  if (authUserToRemove) {
+    await rollbackNeonAuthUser(authUserToRemove);
+  }
+
+  return NextResponse.json({ user: result.user });
 }

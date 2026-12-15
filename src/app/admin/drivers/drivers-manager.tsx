@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Pencil } from "lucide-react";
+import { Archive, Pencil, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
 
@@ -75,6 +75,10 @@ export function DriversManager({
   function startEditDriver(d: DriverItem) {
     setError(null);
     setNotice(null);
+    if (editingDriver?.id === d.id) {
+      setEditingDriver(null);
+      return;
+    }
     setEditingDriver(d);
     setEditName(d.full_name || "");
     setEditStaffId(d.staff_id || "");
@@ -181,112 +185,6 @@ export function DriversManager({
 
   return (
     <>
-      {canManage && editingDriver && (
-        <div className="card" style={{ borderColor: "var(--accent-primary)" }}>
-          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-            <div>
-              <h2 style={{ margin: "0 0 4px" }}>Edit personal details: {editingDriver.full_name}</h2>
-              <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
-                Update contact details, staff ID, gender, department assignment, status, and license record.
-              </p>
-            </div>
-            <button type="button" className="btn btn-secondary" onClick={() => setEditingDriver(null)}>
-              Cancel
-            </button>
-          </div>
-
-          <form onSubmit={handleSaveEdit}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="ed-name">Full Name</label>
-                <input id="ed-name" required value={editName} onChange={(e) => setEditName(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-staff">Staff ID</label>
-                <input id="ed-staff" value={editStaffId} onChange={(e) => setEditStaffId(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-phone">Phone Number</label>
-                <input id="ed-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-email">Email</label>
-                <input id="ed-email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-gender">Gender</label>
-                <SelectMenu
-                  id="ed-gender"
-                  value={editGender}
-                  onChange={setEditGender}
-                  options={[
-                    { value: "", label: "Not specified" },
-                    { value: "male", label: "Male" },
-                    { value: "female", label: "Female" },
-                    { value: "other", label: "Other" },
-                    { value: "prefer_not_to_say", label: "Prefer not to say" },
-                  ]}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-dept">Unit / Department / Institute (required)</label>
-                <SelectMenu
-                  id="ed-dept"
-                  required
-                  value={editDeptId}
-                  onChange={setEditDeptId}
-                  options={[
-                    { value: "", label: "Select a unit, department, or institute" },
-                    ...departments.map((d) => ({ value: d.id, label: d.name })),
-                  ]}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-status">Account Status</label>
-                <SelectMenu
-                  id="ed-status"
-                  value={editStatus}
-                  onChange={setEditStatus}
-                  options={[
-                    { value: "active", label: "Active" },
-                    { value: "on_leave", label: "On Leave" },
-                    { value: "suspended", label: "Suspended" },
-                  ]}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-lic">License Number</label>
-                <input id="ed-lic" value={editLicNumber} onChange={(e) => setEditLicNumber(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-class">License Class</label>
-                <input id="ed-class" value={editLicClass} onChange={(e) => setEditLicClass(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="ed-exp">License Expiry</label>
-                <input
-                  id="ed-exp"
-                  type="date"
-                  value={editLicExpiry}
-                  onChange={(e) => setEditLicExpiry(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {error && <p className="error">{error}</p>}
-
-            <div className="row" style={{ gap: 10 }}>
-              <button className="btn" type="submit" disabled={savingEdit}>
-                {savingEdit ? "Saving..." : "Save driver details"}
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setEditingDriver(null)}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
       {canManage && (
         <details className="disclosure">
           <summary>
@@ -421,69 +319,212 @@ export function DriversManager({
                   </td>
                 </tr>
               ) : (
-                drivers.map((d) => (
-                  <tr
-                    key={d.id}
-                    style={editingDriver?.id === d.id ? { background: "var(--bg-surface-subtle)" } : undefined}
-                  >
-                    <td>
-                      <strong>{d.full_name}</strong>
-                      <div className="muted" style={{ fontSize: "0.78rem" }}>
-                        {d.staff_id || "No staff ID"}
-                        {d.gender ? ` · ${d.gender.replaceAll("_", " ")}` : ""}
-                      </div>
-                    </td>
-                    <td>
-                      {d.phone_number || <span className="muted">No phone</span>}
-                      <div className="muted" style={{ fontSize: "0.78rem" }}>
-                        {d.email || "-"}
-                      </div>
-                    </td>
-                    <td>{d.department_name || <span className="muted">-</span>}</td>
-                    <td>
-                      {d.license_number ? (
-                        <>
-                          {d.license_number} ({d.license_class})
+                drivers.map((d) => {
+                  const isEditingRow = editingDriver?.id === d.id;
+                  return (
+                    <Fragment key={d.id}>
+                      <tr style={isEditingRow ? { background: "var(--bg-surface-subtle)" } : undefined}>
+                        <td>
+                          <strong>{d.full_name}</strong>
                           <div className="muted" style={{ fontSize: "0.78rem" }}>
-                            Exp: {d.license_expiry_date}
+                            {d.staff_id || "No staff ID"}
+                            {d.gender ? ` · ${d.gender.replaceAll("_", " ")}` : ""}
                           </div>
-                        </>
-                      ) : (
-                        <span className="muted">Profile incomplete</span>
+                        </td>
+                        <td>
+                          {d.phone_number || <span className="muted">No phone</span>}
+                          <div className="muted" style={{ fontSize: "0.78rem" }}>
+                            {d.email || "-"}
+                          </div>
+                        </td>
+                        <td>{d.department_name || <span className="muted">-</span>}</td>
+                        <td>
+                          {d.license_number ? (
+                            <>
+                              {d.license_number} ({d.license_class})
+                              <div className="muted" style={{ fontSize: "0.78rem" }}>
+                                Exp: {d.license_expiry_date}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="muted">Profile incomplete</span>
+                          )}
+                        </td>
+                        <td>{d.assigned_vehicle_reg || <span className="muted">Unassigned</span>}</td>
+                        <td>
+                          <span className={d.account_status === "active" ? "badge" : "badge badge-warn"}>
+                            {d.account_status}
+                          </span>
+                        </td>
+                        {canManage && (
+                          <td>
+                            <DropdownMenu
+                              ariaLabel={`Actions for ${d.full_name}`}
+                              options={[
+                                {
+                                  label: isEditingRow ? "Close editor" : "Edit driver",
+                                  Icon: isEditingRow ? <X size={15} /> : <Pencil size={15} />,
+                                  onClick: () => startEditDriver(d),
+                                },
+                                {
+                                  label: "Archive driver",
+                                  Icon: <Archive size={15} />,
+                                  tone: "danger",
+                                  onClick: () => {
+                                    void handleArchive(d.id, d.full_name);
+                                  },
+                                },
+                              ]}
+                            >
+                              Actions
+                            </DropdownMenu>
+                          </td>
+                        )}
+                      </tr>
+                      {canManage && isEditingRow && (
+                        <tr>
+                          <td colSpan={7} style={{ background: "#f7faf8", padding: "18px 20px" }}>
+                            <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+                              <div>
+                                <strong style={{ fontSize: "0.96rem", color: "var(--uhas-forest-900)" }}>
+                                  Edit driver details: {d.full_name}
+                                </strong>
+                                <div className="muted" style={{ fontSize: "0.82rem" }}>
+                                  Update contact details, staff ID, gender, department assignment, status, and license.
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+                                onClick={() => setEditingDriver(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                            <form onSubmit={handleSaveEdit}>
+                              <div className="form-grid" style={{ marginBottom: 12 }}>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-name-${d.id}`}>Full Name</label>
+                                  <input
+                                    id={`ed-name-${d.id}`}
+                                    required
+                                    value={editName}
+                                    onChange={(e) => setEditName(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-staff-${d.id}`}>Staff ID</label>
+                                  <input
+                                    id={`ed-staff-${d.id}`}
+                                    value={editStaffId}
+                                    onChange={(e) => setEditStaffId(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-phone-${d.id}`}>Phone Number</label>
+                                  <input
+                                    id={`ed-phone-${d.id}`}
+                                    value={editPhone}
+                                    onChange={(e) => setEditPhone(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-email-${d.id}`}>Email</label>
+                                  <input
+                                    id={`ed-email-${d.id}`}
+                                    type="email"
+                                    value={editEmail}
+                                    onChange={(e) => setEditEmail(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-gender-${d.id}`}>Gender</label>
+                                  <SelectMenu
+                                    id={`ed-gender-${d.id}`}
+                                    value={editGender}
+                                    onChange={setEditGender}
+                                    options={[
+                                      { value: "", label: "Not specified" },
+                                      { value: "male", label: "Male" },
+                                      { value: "female", label: "Female" },
+                                      { value: "other", label: "Other" },
+                                      { value: "prefer_not_to_say", label: "Prefer not to say" },
+                                    ]}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-dept-${d.id}`}>Unit / Department / Institute (required)</label>
+                                  <SelectMenu
+                                    id={`ed-dept-${d.id}`}
+                                    required
+                                    value={editDeptId}
+                                    onChange={setEditDeptId}
+                                    options={[
+                                      { value: "", label: "Select a unit, department, or institute" },
+                                      ...departments.map((dept) => ({ value: dept.id, label: dept.name })),
+                                    ]}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-status-${d.id}`}>Account Status</label>
+                                  <SelectMenu
+                                    id={`ed-status-${d.id}`}
+                                    value={editStatus}
+                                    onChange={setEditStatus}
+                                    options={[
+                                      { value: "active", label: "Active" },
+                                      { value: "on_leave", label: "On Leave" },
+                                      { value: "suspended", label: "Suspended" },
+                                    ]}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-lic-${d.id}`}>License Number</label>
+                                  <input
+                                    id={`ed-lic-${d.id}`}
+                                    value={editLicNumber}
+                                    onChange={(e) => setEditLicNumber(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-class-${d.id}`}>License Class</label>
+                                  <input
+                                    id={`ed-class-${d.id}`}
+                                    value={editLicClass}
+                                    onChange={(e) => setEditLicClass(e.target.value)}
+                                  />
+                                </div>
+                                <div className="field" style={{ marginBottom: 0 }}>
+                                  <label htmlFor={`ed-exp-${d.id}`}>License Expiry</label>
+                                  <input
+                                    id={`ed-exp-${d.id}`}
+                                    type="date"
+                                    value={editLicExpiry}
+                                    onChange={(e) => setEditLicExpiry(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                              {error && <p className="error">{error}</p>}
+                              <div className="row" style={{ gap: 10 }}>
+                                <button className="btn" type="submit" disabled={savingEdit}>
+                                  {savingEdit ? "Saving..." : "Save driver details"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  onClick={() => setEditingDriver(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td>{d.assigned_vehicle_reg || <span className="muted">Unassigned</span>}</td>
-                    <td>
-                      <span className={d.account_status === "active" ? "badge" : "badge badge-warn"}>
-                        {d.account_status}
-                      </span>
-                    </td>
-                    {canManage && (
-                      <td>
-                        <DropdownMenu
-                          ariaLabel={`Actions for ${d.full_name}`}
-                          options={[
-                            {
-                              label: "Edit driver",
-                              Icon: <Pencil size={15} />,
-                              onClick: () => startEditDriver(d),
-                            },
-                            {
-                              label: "Archive driver",
-                              Icon: <Archive size={15} />,
-                              tone: "danger",
-                              onClick: () => {
-                                void handleArchive(d.id, d.full_name);
-                              },
-                            },
-                          ]}
-                        >
-                          Actions
-                        </DropdownMenu>
-                      </td>
-                    )}
-                  </tr>
-                ))
+                    </Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>
