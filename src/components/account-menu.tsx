@@ -42,23 +42,21 @@ export function AccountMenu({
       Icon: <LayoutDashboard size={15} />,
       onClick: () => router.push("/dashboard"),
     },
-    {
-      label: "Driver logbook",
-      Icon: <Car size={15} />,
-      onClick: () => router.push("/driver"),
-    },
-    ...(isAdminViewer
+    ...(!isAdminViewer
       ? [
+          {
+            label: "Driver logbook",
+            Icon: <Car size={15} />,
+            onClick: () => router.push("/driver"),
+          },
+        ]
+      : [
           {
             label: "Fleet admin",
             Icon: <ShieldCheck size={15} />,
-            onClick: () =>
-              router.push(
-                role === "supervisory_admin" || role === "it_admin" ? "/admin/users" : "/admin/vehicles"
-              ),
+            onClick: () => router.push("/admin"),
           },
-        ]
-      : []),
+        ]),
     {
       label: signingOut ? "Signing out..." : "Sign out",
       Icon: <LogOut size={15} />,
