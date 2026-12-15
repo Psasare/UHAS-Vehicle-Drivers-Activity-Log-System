@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { DatePicker } from "@/components/ui/date-picker";
 import type { FleetReportData } from "@/lib/reports";
 
 export function ReportsViewer({
@@ -58,11 +59,11 @@ export function ReportsViewer({
           <div className="form-grid">
             <div className="field">
               <label htmlFor="r-from">From Date</label>
-              <input id="r-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DatePicker id="r-from" value={from} onChange={setFrom} placeholder="Select start date" />
             </div>
             <div className="field">
               <label htmlFor="r-to">To Date</label>
-              <input id="r-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              <DatePicker id="r-to" value={to} onChange={setTo} placeholder="Select end date" />
             </div>
             {canPickDepartment && (
               <div className="field">

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { DatePicker } from "@/components/ui/date-picker";
 
 export interface DriverItem {
   id: string;
@@ -280,12 +281,12 @@ export function DriversManager({
                 </div>
                 <div className="field">
                   <label htmlFor="d-exp">License Expiry</label>
-                  <input
+                  <DatePicker
                     id="d-exp"
-                    type="date"
                     required
                     value={licenseExpiry}
-                    onChange={(e) => setLicenseExpiry(e.target.value)}
+                    onChange={setLicenseExpiry}
+                    placeholder="Select expiry date"
                   />
                 </div>
               </div>
@@ -507,11 +508,11 @@ export function DriversManager({
                                 </div>
                                 <div className="field" style={{ marginBottom: 0 }}>
                                   <label htmlFor={`ed-exp-${d.id}`}>License Expiry</label>
-                                  <input
+                                  <DatePicker
                                     id={`ed-exp-${d.id}`}
-                                    type="date"
                                     value={editLicExpiry}
-                                    onChange={(e) => setEditLicExpiry(e.target.value)}
+                                    onChange={setEditLicExpiry}
+                                    placeholder="Select expiry date"
                                   />
                                 </div>
                               </div>

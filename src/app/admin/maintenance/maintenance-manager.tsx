@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Wrench, XCircle } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { DatePicker } from "@/components/ui/date-picker";
 
 export interface AdminMaintenanceEntry {
   id: string;
@@ -190,7 +191,12 @@ export function MaintenanceManager({
                 </div>
                 <div className="field">
                   <label htmlFor="m-next-date">Next Service Due Date</label>
-                  <input id="m-next-date" type="date" value={nextServiceDate} onChange={(e) => setNextServiceDate(e.target.value)} />
+                  <DatePicker
+                    id="m-next-date"
+                    value={nextServiceDate}
+                    onChange={setNextServiceDate}
+                    placeholder="Select service date"
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="m-next-km">Next Service Due (km)</label>

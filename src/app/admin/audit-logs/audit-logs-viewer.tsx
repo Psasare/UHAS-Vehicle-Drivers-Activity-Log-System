@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { Copy, Eye, EyeOff, FileJson, FileSpreadsheet, History, UserSearch } from "lucide-react";
 import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { DatePicker } from "@/components/ui/date-picker";
 import { formatRoleLabel, ROLE_LABELS, type RoleCode } from "@/lib/auth/roles";
 import type { AuditCategoryFilter, AuditLogRecord, AuditQueryResult } from "@/lib/audit-query";
 
@@ -580,12 +581,12 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
 
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="au-from">From Date</label>
-              <input id="au-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DatePicker id="au-from" value={from} onChange={setFrom} placeholder="Select start date" />
             </div>
 
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="au-to">To Date</label>
-              <input id="au-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              <DatePicker id="au-to" value={to} onChange={setTo} placeholder="Select end date" />
             </div>
           </div>
 

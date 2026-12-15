@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Archive, Pencil, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { DatePicker } from "@/components/ui/date-picker";
 
 export interface VehicleItem {
   id: string;
@@ -351,11 +352,11 @@ export function VehiclesManager({
                 </div>
                 <div className="field">
                   <label htmlFor="v-service">Next Service Date</label>
-                  <input
+                  <DatePicker
                     id="v-service"
-                    type="date"
                     value={nextServiceDate}
-                    onChange={(e) => setNextServiceDate(e.target.value)}
+                    onChange={setNextServiceDate}
+                    placeholder="Select service date"
                   />
                 </div>
               </div>
@@ -542,7 +543,12 @@ export function VehiclesManager({
                               </div>
                               <div className="field" style={{ marginBottom: 0 }}>
                                 <label htmlFor={`ev-svc-${v.id}`}>Next Service Date</label>
-                                <input id={`ev-svc-${v.id}`} type="date" value={editServiceDate} onChange={(e) => setEditServiceDate(e.target.value)} />
+                                <DatePicker
+                                  id={`ev-svc-${v.id}`}
+                                  value={editServiceDate}
+                                  onChange={setEditServiceDate}
+                                  placeholder="Select service date"
+                                />
                               </div>
                             </div>
                             <div className="row" style={{ gap: 8 }}>

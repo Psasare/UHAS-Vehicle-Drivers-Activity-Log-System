@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Lock, Pencil, Trash2, Unlock, UserCog, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { DatePicker } from "@/components/ui/date-picker";
 import type { UserRole } from "@/lib/auth/rbac";
 import { PROTECTED_ADMIN_ROLES, ROLE_LABELS } from "@/lib/auth/roles";
 
@@ -408,11 +409,11 @@ export function UsersManager({
                 </div>
                 <div className="field">
                   <label htmlFor="u-lic-exp">License Expiry (optional)</label>
-                  <input
+                  <DatePicker
                     id="u-lic-exp"
-                    type="date"
                     value={licenseExpiryDate}
-                    onChange={(e) => setLicenseExpiryDate(e.target.value)}
+                    onChange={setLicenseExpiryDate}
+                    placeholder="Select expiry date"
                   />
                 </div>
               </>
@@ -703,11 +704,11 @@ export function UsersManager({
                                   </div>
                                   <div className="field" style={{ marginBottom: 0 }}>
                                     <label htmlFor={`eu-lic-exp-${u.id}`}>License Expiry</label>
-                                    <input
+                                    <DatePicker
                                       id={`eu-lic-exp-${u.id}`}
-                                      type="date"
                                       value={editLicExpiry}
-                                      onChange={(e) => setEditLicExpiry(e.target.value)}
+                                      onChange={setEditLicExpiry}
+                                      placeholder="Select expiry date"
                                     />
                                   </div>
                                 </>

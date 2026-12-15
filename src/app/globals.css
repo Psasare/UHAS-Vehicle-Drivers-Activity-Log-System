@@ -1491,3 +1491,248 @@ code {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* UHAS Calendar & DatePicker (react-day-picker) */
+.uhas-calendar {
+  --cell-size: 38px;
+  width: 100%;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  color: var(--text-primary, #0e1b13);
+}
+
+.uhas-cal-months {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.uhas-cal-month {
+  width: 100%;
+}
+
+.uhas-cal-caption {
+  position: relative;
+  margin: 0 var(--cell-size) 6px;
+  padding: 0 4px;
+  height: var(--cell-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+.uhas-cal-caption-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--uhas-forest-900, #023c14);
+}
+
+.uhas-cal-dropdowns {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--cell-size);
+}
+
+.uhas-cal-dropdown-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(2, 60, 20, 0.16);
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(2, 60, 20, 0.05);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.uhas-cal-dropdown-root:focus-within {
+  border-color: var(--accent-primary, #0e743b);
+  box-shadow: 0 0 0 3px rgba(14, 116, 59, 0.14);
+}
+
+.uhas-cal-dropdown {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.uhas-cal-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  height: var(--cell-size);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.uhas-cal-nav-btn {
+  pointer-events: auto;
+  width: var(--cell-size);
+  height: var(--cell-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--uhas-forest-900, #023c14);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.uhas-cal-nav-btn:hover:not(:disabled) {
+  background: rgba(14, 116, 59, 0.1);
+}
+
+.uhas-cal-nav-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.uhas-cal-grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.uhas-cal-grid th,
+.uhas-cal-grid td {
+  padding: 1px 0;
+  border-bottom: none;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.uhas-cal-grid tbody tr:hover {
+  background: transparent;
+}
+
+.uhas-cal-weekday {
+  width: var(--cell-size);
+  height: 28px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary, #5d6e64);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.uhas-cal-day {
+  width: var(--cell-size);
+  height: var(--cell-size);
+  padding: 1px 0;
+}
+
+.uhas-cal-day-btn {
+  position: relative;
+  width: var(--cell-size);
+  height: var(--cell-size);
+  margin: 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-primary, #0e1b13);
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.uhas-cal-day-btn:hover:not(:disabled) {
+  background: rgba(14, 116, 59, 0.11);
+  color: var(--uhas-forest-900, #023c14);
+}
+
+.uhas-cal-day-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(14, 116, 59, 0.28);
+}
+
+.uhas-cal-outside .uhas-cal-day-btn {
+  color: rgba(93, 110, 100, 0.58);
+}
+
+.uhas-cal-disabled .uhas-cal-day-btn {
+  color: rgba(93, 110, 100, 0.45);
+  text-decoration: line-through;
+  pointer-events: none;
+}
+
+.uhas-cal-selected .uhas-cal-day-btn {
+  background: #023c14;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(2, 60, 20, 0.25);
+}
+
+.uhas-cal-selected .uhas-cal-day-btn:hover {
+  background: #0e743b;
+  color: #ffffff;
+}
+
+.uhas-cal-today .uhas-cal-day-btn::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #0e743b;
+  pointer-events: none;
+}
+
+.uhas-cal-selected.uhas-cal-today .uhas-cal-day-btn::after {
+  background: #f3ec18;
+}
+
+.uhas-cal-hidden {
+  visibility: hidden;
+}
+
+.uhas-cal-footer-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-family: var(--font-montserrat), system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(14, 116, 59, 0.1);
+  color: #023c14;
+  transition: background-color 150ms ease;
+}
+
+.uhas-cal-footer-btn:hover {
+  background: rgba(14, 116, 59, 0.18);
+}
+
+.uhas-cal-footer-muted {
+  background: transparent;
+  color: var(--text-secondary, #5d6e64);
+}
+
+.uhas-cal-footer-muted:hover {
+  background: rgba(2, 60, 20, 0.06);
+  color: var(--text-primary, #0e1b13);
+}
