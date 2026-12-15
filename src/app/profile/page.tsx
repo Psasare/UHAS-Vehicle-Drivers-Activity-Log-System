@@ -47,11 +47,11 @@ export default async function ProfilePage() {
         }
       />
 
-      <main className="container-narrow">
+      <main className="profile-shell">
         <div style={{ marginBottom: 20 }}>
-          <h1 style={{ margin: "0 0 6px", fontSize: "1.6rem", letterSpacing: "-0.03em" }}>My profile</h1>
+          <h1 style={{ margin: "0 0 6px", fontSize: "1.65rem", letterSpacing: "-0.03em" }}>My profile</h1>
           <p className="muted" style={{ margin: 0 }}>
-            Upload your passport photo and keep your personal details and password up to date.
+            Manage your profile photo, personal details, and account password.
           </p>
         </div>
 

@@ -2,10 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, Trash2 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { formatRoleLabel } from "@/lib/auth/roles";
-import { compressPassportPhoto } from "@/lib/offline/image-compress";
+import { compressProfilePhoto } from "@/lib/offline/image-compress";
 import type { FullUserProfile } from "@/lib/user-profile";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { UserProfileCard } from "@/components/user-profile-card";
@@ -54,7 +53,7 @@ export function ProfileManager({
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
-  async function handlePassportFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handlePhotoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -62,15 +61,15 @@ export function ProfileManager({
     setPhotoSuccess(null);
 
     if (!file.type.startsWith("image/")) {
-      setPhotoError("Please select a valid JPEG, PNG, or WebP face photograph.");
+      setPhotoError("Please select a valid JPEG, PNG, or WebP image.");
       return;
     }
 
     setUploadingPhoto(true);
     try {
-      const compressed = await compressPassportPhoto(file);
+      const compressed = await compressProfilePhoto(file);
       const formData = new FormData();
-      formData.append("file", new File([compressed.blob], "passport.jpg", { type: compressed.mimeType }));
+      formData.append("file", new File([compressed.blob], "profile-photo.jpg", { type: compressed.mimeType }));
       formData.append("purpose", "user_passport");
 
       const uploadRes = await fetch("/api/v1/media/upload", {
@@ -79,7 +78,7 @@ export function ProfileManager({
       });
       const uploadData = await uploadRes.json();
       if (!uploadRes.ok) {
-        setPhotoError(uploadData.error || "Could not upload passport photo.");
+        setPhotoError(uploadData.error || "Could not upload profile photo.");
         return;
       }
 
@@ -90,7 +89,7 @@ export function ProfileManager({
       });
       const saveData = await saveRes.json();
       if (!saveRes.ok) {
-        setPhotoError(saveData.error || "Could not save passport photo to profile.");
+        setPhotoError(saveData.error || "Could not save profile photo.");
         return;
       }
 
@@ -100,10 +99,10 @@ export function ProfileManager({
         setProfile((prev) => ({ ...prev, passport_photo_key: uploadData.object_key }));
       }
       setPhotoVersion((v) => v + 1);
-      setPhotoSuccess("Passport photo updated.");
+      setPhotoSuccess("Profile photo updated.");
       router.refresh();
     } catch (err) {
-      setPhotoError(err instanceof Error ? err.message : "Could not process passport photo.");
+      setPhotoError(err instanceof Error ? err.message : "Could not process profile photo.");
     } finally {
       setUploadingPhoto(false);
       if (fileInputRef.current) {
@@ -124,7 +123,7 @@ export function ProfileManager({
       });
       const saveData = await saveRes.json();
       if (!saveRes.ok) {
-        setPhotoError(saveData.error || "Could not remove passport photo.");
+        setPhotoError(saveData.error || "Could not remove profile photo.");
         return;
       }
       if (saveData.profile) {
@@ -133,7 +132,7 @@ export function ProfileManager({
         setProfile((prev) => ({ ...prev, passport_photo_key: null }));
       }
       setPhotoVersion((v) => v + 1);
-      setPhotoSuccess("Passport photo removed.");
+      setPhotoSuccess("Profile photo removed.");
       router.refresh();
     } finally {
       setUploadingPhoto(false);
@@ -215,65 +214,24 @@ export function ProfileManager({
   }
 
   return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <UserProfileCard profile={profile} variant="full" showEditLink={false} photoVersion={photoVersion} />
+    <div style={{ display: "grid", gap: 20 }}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handlePhotoFileChange}
+        style={{ display: "none" }}
+      />
 
-      <div className="card">
-        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-          <div>
-            <h2 style={{ margin: "0 0 4px" }}>Passport photograph</h2>
-            <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
-              Upload a clear, front-facing passport-size photo of your face. Images are automatically cropped to 3:4
-              passport proportions and stored privately.
-            </p>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handlePassportFileChange}
-              style={{ display: "none" }}
-            />
-            <button
-              type="button"
-              className="btn"
-              disabled={uploadingPhoto}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Camera size={16} />
-              <span>
-                {uploadingPhoto
-                  ? "Uploading photo..."
-                  : profile.passport_photo_key
-                    ? "Change passport photo"
-                    : "Upload passport photo"}
-              </span>
-            </button>
-            {profile.passport_photo_key && (
-              <button
-                type="button"
-                className="btn btn-danger"
-                disabled={uploadingPhoto}
-                onClick={handleRemovePhoto}
-              >
-                <Trash2 size={15} />
-                <span>Remove</span>
-              </button>
-            )}
-          </div>
-        </div>
-        {photoError && (
-          <p className="error" style={{ marginTop: 10, marginBottom: 0 }}>
-            {photoError}
-          </p>
-        )}
-        {photoSuccess && (
-          <p style={{ color: "var(--uhas-emerald-600)", fontWeight: 600, marginTop: 10, marginBottom: 0 }}>
-            {photoSuccess}
-          </p>
-        )}
-      </div>
+      <UserProfileCard
+        profile={profile}
+        photoVersion={photoVersion}
+        uploadingPhoto={uploadingPhoto}
+        photoError={photoError}
+        photoSuccess={photoSuccess}
+        onTriggerPhotoUpload={() => fileInputRef.current?.click()}
+        onRemovePhoto={handleRemovePhoto}
+      />
 
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>

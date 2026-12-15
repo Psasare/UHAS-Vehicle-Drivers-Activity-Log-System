@@ -77,7 +77,7 @@ export async function PATCH(request: Request) {
       parsed.ownerUserId !== user.id ||
       (parsed.purpose !== "user_passport" && parsed.purpose !== "driver_passport")
     ) {
-      return NextResponse.json({ error: "Invalid passport photo key." }, { status: 400 });
+      return NextResponse.json({ error: "Invalid profile photo key." }, { status: 400 });
     }
   }
 
