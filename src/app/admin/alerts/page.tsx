@@ -18,7 +18,7 @@ export default async function AdminAlertsPage() {
   }
 
   const { rows } = await query<AdminAlertItem>(
-    `SELECT id, alert_type, title, message, due_date::text, is_read, created_at::text
+    `SELECT id, alert_type, title, message, entity_type, entity_id, due_date::text, is_read, created_at::text
      FROM public.alerts
      ${scopeSql}
      ORDER BY is_read ASC, created_at DESC

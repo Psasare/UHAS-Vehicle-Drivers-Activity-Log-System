@@ -45,8 +45,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const assignedDepartmentId = hasDeptKey ? optionalString(body.assigned_department_id) : undefined;
   const hasNextServiceKey = body && Object.prototype.hasOwnProperty.call(body, "next_service_due_date");
   const nextServiceDueDate = optionalDateString(body?.next_service_due_date);
+  const hasNextServiceKmKey = body && Object.prototype.hasOwnProperty.call(body, "next_service_due_km");
   const nextServiceDueKm = optionalNumber(body?.next_service_due_km);
+  const hasInsuranceKey = body && Object.prototype.hasOwnProperty.call(body, "insurance_expiry_date");
   const insuranceExpiryDate = optionalDateString(body?.insurance_expiry_date);
+  const hasRoadworthinessKey = body && Object.prototype.hasOwnProperty.call(body, "roadworthiness_expiry_date");
   const roadworthinessExpiryDate = optionalDateString(body?.roadworthiness_expiry_date);
 
   if (
@@ -87,9 +90,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
              assigned_driver_id = CASE WHEN $14::boolean THEN $15 ELSE assigned_driver_id END,
              assigned_department_id = CASE WHEN $16::boolean THEN $17 ELSE assigned_department_id END,
              next_service_due_date = CASE WHEN $24::boolean THEN $18 ELSE next_service_due_date END,
-             next_service_due_km = COALESCE($19, next_service_due_km),
-             insurance_expiry_date = COALESCE($20, insurance_expiry_date),
-             roadworthiness_expiry_date = COALESCE($21, roadworthiness_expiry_date),
+             next_service_due_km = CASE WHEN $25::boolean THEN $19 ELSE next_service_due_km END,
+             insurance_expiry_date = CASE WHEN $26::boolean THEN $20 ELSE insurance_expiry_date END,
+             roadworthiness_expiry_date = CASE WHEN $27::boolean THEN $21 ELSE roadworthiness_expiry_date END,
              updated_at = NOW()
          WHERE id = $1 AND archived_at IS NULL
          RETURNING *`,
@@ -118,6 +121,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
           Boolean(hasKmMinKey),
           Boolean(hasKmMaxKey),
           Boolean(hasNextServiceKey),
+          Boolean(hasNextServiceKmKey),
+          Boolean(hasInsuranceKey),
+          Boolean(hasRoadworthinessKey),
         ]
       );
 

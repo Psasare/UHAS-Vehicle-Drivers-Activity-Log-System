@@ -34,12 +34,21 @@ export function ReportsViewer({
     return params.toString();
   }
 
-  async function handleApply(e: React.FormEvent) {
-    e.preventDefault();
+  function formatIsoDate(date: Date): string {
+    return date.toISOString().slice(0, 10);
+  }
+
+  async function applyRange(nextFrom: string, nextTo: string, nextDept = departmentId) {
+    setFrom(nextFrom);
+    setTo(nextTo);
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/v1/reports/summary?${buildQueryString()}`);
+      const params = new URLSearchParams();
+      if (nextFrom) params.set("from", nextFrom);
+      if (nextTo) params.set("to", nextTo);
+      if (canPickDepartment && nextDept) params.set("department_id", nextDept);
+      const res = await fetch(`/api/v1/reports/summary?${params.toString()}`);
       const json = await res.json();
       if (!res.ok) {
         setError(json.error || "Could not load report.");
@@ -51,10 +60,54 @@ export function ReportsViewer({
     }
   }
 
+  function applyPreset(preset: "today" | "7d" | "month" | "30d") {
+    const now = new Date();
+    const todayStr = formatIsoDate(now);
+    if (preset === "today") {
+      void applyRange(todayStr, todayStr);
+      return;
+    }
+    if (preset === "7d") {
+      const start = new Date(now);
+      start.setUTCDate(start.getUTCDate() - 6);
+      void applyRange(formatIsoDate(start), todayStr);
+      return;
+    }
+    if (preset === "month") {
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+      void applyRange(formatIsoDate(start), todayStr);
+      return;
+    }
+    const start = new Date(now);
+    start.setUTCDate(start.getUTCDate() - 29);
+    void applyRange(formatIsoDate(start), todayStr);
+  }
+
+  async function handleApply(e: React.FormEvent) {
+    e.preventDefault();
+    await applyRange(from, to, departmentId);
+  }
+
   return (
     <>
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Management Reports &amp; Exports</h2>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+          <h2 style={{ margin: 0 }}>Management Reports &amp; Exports</h2>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <button type="button" className="nav-pill" disabled={loading} onClick={() => applyPreset("today")}>
+              Today
+            </button>
+            <button type="button" className="nav-pill" disabled={loading} onClick={() => applyPreset("7d")}>
+              Last 7 days
+            </button>
+            <button type="button" className="nav-pill" disabled={loading} onClick={() => applyPreset("month")}>
+              This month
+            </button>
+            <button type="button" className="nav-pill" disabled={loading} onClick={() => applyPreset("30d")}>
+              Last 30 days
+            </button>
+          </div>
+        </div>
         <form onSubmit={handleApply}>
           <div className="form-grid">
             <div className="field">
@@ -132,8 +185,14 @@ export function ReportsViewer({
           <div className="stat-value">{report.summary.avg_km_per_litre ?? "-"}</div>
         </div>
         <div className="card">
-          <div className="muted">Maintenance (GHS)</div>
-          <div className="stat-value">{report.summary.approved_maintenance_cost.toFixed(2)}</div>
+          <div className="muted">Daily Expenses (GHS)</div>
+          <div className="stat-value num">{(report.summary.approved_daily_expenses_cost ?? 0).toFixed(2)}</div>
+        </div>
+        <div className="card">
+          <div className="muted">Workshop Maintenance (GHS)</div>
+          <div className="stat-value num">
+            {(report.summary.approved_workshop_maintenance_cost ?? report.summary.approved_maintenance_cost).toFixed(2)}
+          </div>
         </div>
       </div>
 

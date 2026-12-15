@@ -21,6 +21,7 @@ export default async function AdminDriversPage() {
     query<DriverItem>(
       `SELECT
          u.id,
+         u.auth_user_id,
          u.staff_id,
          u.phone_number,
          u.email,

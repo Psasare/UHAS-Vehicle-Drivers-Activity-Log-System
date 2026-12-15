@@ -38,7 +38,9 @@ export default async function AdminVehiclesPage() {
          v.assigned_department_id,
          d.name AS assigned_department_name,
          v.next_service_due_date::text,
-         v.next_service_due_km::text
+         v.next_service_due_km::text,
+         v.insurance_expiry_date::text,
+         v.roadworthiness_expiry_date::text
        FROM public.vehicles v
        LEFT JOIN public.users u ON u.id = v.assigned_driver_id AND u.archived_at IS NULL
        LEFT JOIN public.departments d ON d.id = v.assigned_department_id AND d.archived_at IS NULL

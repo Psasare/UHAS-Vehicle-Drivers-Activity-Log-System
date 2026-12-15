@@ -8,6 +8,8 @@ import {
   requireAuthUser,
   requireRole,
 } from "@/lib/auth/rbac";
+import { provisionNeonAuthUser, rollbackNeonAuthUser } from "@/lib/auth/provision";
+import { DomainError } from "@/lib/driver-logic";
 import { isUuid, nonEmptyString, optionalDateString, optionalString } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,7 @@ export async function GET() {
   const { rows } = await query(
     `SELECT
        u.id,
+       u.auth_user_id,
        u.staff_id,
        u.phone_number,
        u.email,
@@ -74,6 +77,7 @@ export async function POST(request: Request) {
   const fullName = nonEmptyString(body?.full_name);
   const phoneNumber = nonEmptyString(body?.phone_number);
   const email = optionalString(body?.email)?.toLowerCase() ?? null;
+  const password = typeof body?.password === "string" ? body.password : "";
   const staffId = optionalString(body?.staff_id)?.toUpperCase() ?? null;
   const gender = optionalString(body?.gender);
   const departmentId = optionalString(body?.department_id);
@@ -85,6 +89,9 @@ export async function POST(request: Request) {
   if (
     !fullName ||
     !phoneNumber ||
+    !email ||
+    !email.includes("@") ||
+    password.length < 8 ||
     !licenseNumber ||
     !licenseClass ||
     !licenseExpiryDate ||
@@ -96,7 +103,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "full_name, phone_number, an active unit/department/institute (department_id), license_number, license_class, and license_expiry_date (YYYY-MM-DD) are required.",
+          "full_name, phone_number, valid email, password (min 8 chars), an active unit/department/institute (department_id), license_number, license_class, and license_expiry_date (YYYY-MM-DD) are required.",
       },
       { status: 400 }
     );
@@ -113,15 +120,34 @@ export async function POST(request: Request) {
     );
   }
 
+  const existing = await query<{ id: string }>(
+    `SELECT id FROM public.users WHERE LOWER(email) = $1 AND archived_at IS NULL LIMIT 1`,
+    [email]
+  );
+  if (existing.rows[0]) {
+    return NextResponse.json({ error: "A user with that email address already exists." }, { status: 409 });
+  }
+
+  const origin = new URL(request.url).origin;
+  let provisionedAuthUserId: string | null = null;
+
   try {
+    const { authUserId } = await provisionNeonAuthUser({
+      name: fullName,
+      email,
+      password,
+      origin,
+    });
+    provisionedAuthUserId = authUserId;
+
     const created = await withTransaction(async (client) => {
       const userRes = await client.query(
         `INSERT INTO public.users (
-           staff_id, phone_number, email, full_name, gender, role, department_id, account_status
+           auth_user_id, staff_id, phone_number, email, full_name, gender, role, department_id, account_status, is_disabled
          )
-         VALUES ($1, $2, $3, $4, $5, 'driver', $6, $7)
-         RETURNING id, staff_id, phone_number, email, full_name, gender, role, department_id, account_status, created_at`,
-        [staffId, phoneNumber, email, fullName, gender, departmentId, accountStatus]
+         VALUES ($1, $2, $3, $4, $5, $6, 'driver', $7, $8, FALSE)
+         RETURNING id, auth_user_id, staff_id, phone_number, email, full_name, gender, role, department_id, account_status, created_at`,
+        [authUserId, staffId, phoneNumber, email, fullName, gender, departmentId, accountStatus]
       );
       const driver = userRes.rows[0];
 
@@ -150,6 +176,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ driver: created }, { status: 201 });
   } catch (err) {
+    if (provisionedAuthUserId) {
+      await rollbackNeonAuthUser(provisionedAuthUserId);
+    }
+    if (err instanceof DomainError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
     if (isPgUniqueViolation(err)) {
       return NextResponse.json(
         { error: "Staff ID, phone number, email, or driver license number already exists." },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ban, CheckCircle2, Eye } from "lucide-react";
 import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
@@ -40,6 +40,9 @@ export function AnomaliesManager({
 }) {
   const router = useRouter();
   const [anomalies, setAnomalies] = useState(initialAnomalies);
+  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "acknowledged" | "resolved" | "dismissed">("all");
+  const [severityFilter, setSeverityFilter] = useState<"all" | "high" | "medium" | "low">("all");
+  const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,9 +71,74 @@ export function AnomaliesManager({
     }
   }
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return anomalies.filter((a) => {
+      if (statusFilter !== "all" && a.status !== statusFilter) return false;
+      if (severityFilter !== "all" && a.severity !== severityFilter) return false;
+      if (!q) return true;
+      return [a.vehicle_registration, a.driver_name, a.flag_type, a.severity, a.driver_explanation]
+        .filter(Boolean)
+        .some((val) => String(val).toLowerCase().includes(q));
+    });
+  }, [anomalies, statusFilter, severityFilter, search]);
+
   return (
     <div className="card">
-      <h2 style={{ marginTop: 0 }}>Fuel &amp; Distance Anomaly Flags ({anomalies.length})</h2>
+      <div className="filter-bar">
+        <h2 style={{ margin: 0 }}>Fuel &amp; Distance Anomaly Flags ({filtered.length})</h2>
+        <input
+          type="search"
+          className="search-input"
+          placeholder="Search plate, driver, flag type, note..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      <div className="filter-bar">
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {(
+            [
+              ["all", "All statuses"],
+              ["open", "Open"],
+              ["acknowledged", "Acknowledged"],
+              ["resolved", "Resolved"],
+              ["dismissed", "Dismissed"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`nav-pill ${statusFilter === key ? "nav-pill-active" : ""}`}
+              onClick={() => setStatusFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {(
+            [
+              ["all", "Any severity"],
+              ["high", "High"],
+              ["medium", "Medium"],
+              ["low", "Low"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`nav-pill ${severityFilter === key ? "nav-pill-active" : ""}`}
+              onClick={() => setSeverityFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {error && <p className="error">{error}</p>}
       <div className="table-wrap">
         <table>
@@ -84,14 +152,16 @@ export function AnomaliesManager({
             </tr>
           </thead>
           <tbody>
-            {anomalies.length === 0 ? (
+            {filtered.length === 0 ? (
               <tr>
                 <td colSpan={canManage ? 5 : 4} className="muted">
-                  No anomaly flags recorded.
+                  {anomalies.length === 0
+                    ? "No anomaly flags recorded."
+                    : "No anomaly flags match the current filters."}
                 </td>
               </tr>
             ) : (
-              anomalies.map((a) => {
+              filtered.map((a) => {
                 const detailEntries =
                   a.details_json && typeof a.details_json === "object"
                     ? Object.entries(a.details_json)

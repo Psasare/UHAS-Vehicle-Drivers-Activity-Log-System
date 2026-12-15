@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Pencil, Trash2, Unlock, UserCog, X } from "lucide-react";
+import { KeyRound, Lock, Pencil, Trash2, Unlock, UserCog, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { SelectMenu } from "@/components/ui/select-menu";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -95,6 +95,18 @@ export function UsersManager({
   // Inline remove account confirmation state
   const [confirmRemoveUser, setConfirmRemoveUser] = useState<AdminUserItem | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+
+  // Inline temporary password reset state
+  const [resettingUser, setResettingUser] = useState<AdminUserItem | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [savingReset, setSavingReset] = useState(false);
+  const [resetBanner, setResetBanner] = useState<{
+    fullName: string;
+    email: string;
+    password: string;
+    provisionedNewLogin: boolean;
+  } | null>(null);
+  const [search, setSearch] = useState("");
 
   const isSupervisoryAdmin = currentUserRole === "supervisory_admin";
   const canAssignAdmins = isSupervisoryAdmin || currentUserRole === "it_admin";
@@ -263,11 +275,48 @@ export function UsersManager({
     }
   }
 
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resettingUser) return;
+    setTableError(null);
+    setNotice(null);
+    setResetBanner(null);
+    setSavingReset(true);
+    try {
+      const nextPassword = resetPasswordValue;
+      const res = await fetch(`/api/v1/users/${resettingUser.id}/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: nextPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTableError(data.error || "Could not reset user password.");
+        return;
+      }
+      setResetBanner({
+        fullName: resettingUser.full_name,
+        email: resettingUser.email || "",
+        password: nextPassword,
+        provisionedNewLogin: Boolean(data.provisioned_new_login),
+      });
+      setResettingUser(null);
+      setResetPasswordValue("");
+      await refreshUsers();
+    } finally {
+      setSavingReset(false);
+    }
+  }
+
   const filteredUsers = users.filter((u) => {
-    if (roleFilter === "admins") return PROTECTED_ADMIN_ROLES.has(u.role);
-    if (roleFilter === "drivers") return u.role === "driver";
-    if (roleFilter === "oversight") return u.role === "department_head" || u.role === "management_auditor";
-    return true;
+    if (roleFilter === "admins" && !PROTECTED_ADMIN_ROLES.has(u.role)) return false;
+    if (roleFilter === "drivers" && u.role !== "driver") return false;
+    if (roleFilter === "oversight" && u.role !== "department_head" && u.role !== "management_auditor") return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [u.full_name, u.email, u.phone_number, u.staff_id, u.department_name, ROLE_LABELS[u.role]]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
   });
 
   return (
@@ -460,7 +509,14 @@ export function UsersManager({
               delete administrator accounts.
             </p>
           </div>
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <input
+              type="search"
+              className="search-input"
+              placeholder="Search name, email, phone, staff ID..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
             {(
               [
                 ["all", "All"],
@@ -480,6 +536,20 @@ export function UsersManager({
             ))}
           </div>
         </div>
+
+        {resetBanner && (
+          <div className="card status-banner-ok" style={{ padding: "12px 16px", marginBottom: 14 }}>
+            <strong style={{ display: "block", marginBottom: 4 }}>
+              {resetBanner.provisionedNewLogin
+                ? `Login credentials provisioned for ${resetBanner.fullName}`
+                : `Temporary password reset for ${resetBanner.fullName}`}
+            </strong>
+            <div className="muted" style={{ fontSize: "0.84rem" }}>
+              Email: <code>{resetBanner.email}</code> &middot; Temporary password:{" "}
+              <code>{resetBanner.password}</code> &middot; Previous sessions revoked.
+            </div>
+          </div>
+        )}
 
         {tableError && <p className="error">{tableError}</p>}
 
@@ -503,6 +573,7 @@ export function UsersManager({
                   u.role !== "supervisory_admin" &&
                   (isSupervisoryAdmin || !isProtectedAdmin);
                 const isEditingRow = editingUser?.id === u.id;
+                const isResettingRow = resettingUser?.id === u.id;
                 const isConfirmingRemove = confirmRemoveUser?.id === u.id;
 
                 return (
@@ -548,7 +619,29 @@ export function UsersManager({
                               {
                                 label: isEditingRow ? "Close editor" : "Edit details",
                                 Icon: isEditingRow ? <X size={15} /> : <Pencil size={15} />,
-                                onClick: () => startEditUser(u),
+                                onClick: () => {
+                                  setResettingUser(null);
+                                  startEditUser(u);
+                                },
+                              },
+                              {
+                                label: isResettingRow
+                                  ? "Close password reset"
+                                  : u.auth_user_id
+                                    ? "Reset password"
+                                    : "Provision login",
+                                Icon: <KeyRound size={15} />,
+                                onClick: () => {
+                                  setEditingUser(null);
+                                  setConfirmRemoveUser(null);
+                                  setTableError(null);
+                                  if (isResettingRow) {
+                                    setResettingUser(null);
+                                  } else {
+                                    setResettingUser(u);
+                                    setResetPasswordValue(generateStrongPassword());
+                                  }
+                                },
                               },
                               {
                                 label: u.is_disabled ? "Re-enable account" : "Disable account",
@@ -722,6 +815,62 @@ export function UsersManager({
                               >
                                 Cancel
                               </button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    )}
+
+                    {isResettingRow && (
+                      <tr>
+                        <td colSpan={5} style={{ background: "#f7faf8", padding: "16px 20px" }}>
+                          <form onSubmit={handleResetPassword}>
+                            <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                              <div style={{ flex: "1 1 280px" }}>
+                                <strong style={{ display: "block", marginBottom: 4, color: "var(--uhas-forest-900)" }}>
+                                  {u.auth_user_id ? "Reset temporary password" : "Provision sign-in credentials"}:{" "}
+                                  {u.full_name}
+                                </strong>
+                                <div className="muted" style={{ fontSize: "0.82rem" }}>
+                                  Sets a new temporary password for <code>{u.email || "missing email"}</code> and signs
+                                  out any active sessions.
+                                </div>
+                              </div>
+                              <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                                <input
+                                  type="text"
+                                  required
+                                  minLength={8}
+                                  value={resetPasswordValue}
+                                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                                  style={{
+                                    minHeight: 40,
+                                    padding: "8px 12px",
+                                    borderRadius: 10,
+                                    border: "1px solid var(--border-strong)",
+                                    fontFamily: "var(--font-mono)",
+                                    fontSize: "0.86rem",
+                                    minWidth: 200,
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  onClick={() => setResetPasswordValue(generateStrongPassword())}
+                                >
+                                  Generate
+                                </button>
+                                <button type="submit" className="btn" disabled={savingReset}>
+                                  {savingReset ? "Saving..." : "Set password"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  onClick={() => setResettingUser(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
                             </div>
                           </form>
                         </td>

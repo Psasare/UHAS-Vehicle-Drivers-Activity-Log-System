@@ -27,6 +27,18 @@ export interface VehicleItem {
   assigned_department_name: string | null;
   next_service_due_date: string | null;
   next_service_due_km: string | null;
+  insurance_expiry_date: string | null;
+  roadworthiness_expiry_date: string | null;
+}
+
+function getExpiryTone(dateStr: string | null): "expired" | "soon" | "ok" | null {
+  if (!dateStr) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.ceil((new Date(`${dateStr.slice(0, 10)}T00:00:00`).getTime() - today.getTime()) / 86400000);
+  if (diffDays < 0) return "expired";
+  if (diffDays <= 30) return "soon";
+  return "ok";
 }
 
 interface OptionItem {
@@ -67,6 +79,11 @@ export function VehiclesManager({
   const [assignedDriverId, setAssignedDriverId] = useState("");
   const [assignedDeptId, setAssignedDeptId] = useState("");
   const [nextServiceDate, setNextServiceDate] = useState("");
+  const [nextServiceKm, setNextServiceKm] = useState("");
+  const [insuranceExpiry, setInsuranceExpiry] = useState("");
+  const [roadworthinessExpiry, setRoadworthinessExpiry] = useState("");
+  const [search, setSearch] = useState("");
+  const [fleetFilter, setFleetFilter] = useState<"all" | "assigned" | "unassigned" | "attention">("all");
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editReg, setEditReg] = useState("");
@@ -82,6 +99,9 @@ export function VehiclesManager({
   const [editDriverId, setEditDriverId] = useState("");
   const [editDeptId, setEditDeptId] = useState("");
   const [editServiceDate, setEditServiceDate] = useState("");
+  const [editServiceKm, setEditServiceKm] = useState("");
+  const [editInsuranceExpiry, setEditInsuranceExpiry] = useState("");
+  const [editRoadworthinessExpiry, setEditRoadworthinessExpiry] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
   async function refreshVehicles() {
@@ -118,6 +138,9 @@ export function VehiclesManager({
           assigned_driver_id: assignedDriverId || null,
           assigned_department_id: assignedDeptId || null,
           next_service_due_date: nextServiceDate || null,
+          next_service_due_km: nextServiceKm ? Number(nextServiceKm) : null,
+          insurance_expiry_date: insuranceExpiry || null,
+          roadworthiness_expiry_date: roadworthinessExpiry || null,
         }),
       });
       const data = await res.json();
@@ -129,6 +152,10 @@ export function VehiclesManager({
       setChassisNumber("");
       setMake("");
       setModel("");
+      setNextServiceDate("");
+      setNextServiceKm("");
+      setInsuranceExpiry("");
+      setRoadworthinessExpiry("");
       setNotice("Vehicle registered.");
       await refreshVehicles();
     } finally {
@@ -152,7 +179,10 @@ export function VehiclesManager({
     setEditOdoStatus(v.odometer_status);
     setEditDriverId(v.assigned_driver_id || "");
     setEditDeptId(v.assigned_department_id || "");
-    setEditServiceDate(v.next_service_due_date || "");
+    setEditServiceDate(v.next_service_due_date ? v.next_service_due_date.slice(0, 10) : "");
+    setEditServiceKm(v.next_service_due_km || "");
+    setEditInsuranceExpiry(v.insurance_expiry_date ? v.insurance_expiry_date.slice(0, 10) : "");
+    setEditRoadworthinessExpiry(v.roadworthiness_expiry_date ? v.roadworthiness_expiry_date.slice(0, 10) : "");
   }
 
   async function handleSaveEdit(e: React.FormEvent) {
@@ -179,6 +209,9 @@ export function VehiclesManager({
           assigned_driver_id: editDriverId || null,
           assigned_department_id: editDeptId || null,
           next_service_due_date: editServiceDate || null,
+          next_service_due_km: editServiceKm ? Number(editServiceKm) : null,
+          insurance_expiry_date: editInsuranceExpiry || null,
+          roadworthiness_expiry_date: editRoadworthinessExpiry || null,
         }),
       });
       const data = await res.json();
@@ -359,6 +392,34 @@ export function VehiclesManager({
                     placeholder="Select service date"
                   />
                 </div>
+                <div className="field">
+                  <label htmlFor="v-service-km">Next Service Due (km)</label>
+                  <input
+                    id="v-service-km"
+                    type="number"
+                    step="0.1"
+                    value={nextServiceKm}
+                    onChange={(e) => setNextServiceKm(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="v-ins">Insurance Expiry</label>
+                  <DatePicker
+                    id="v-ins"
+                    value={insuranceExpiry}
+                    onChange={setInsuranceExpiry}
+                    placeholder="Select expiry date"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="v-road">Roadworthiness Expiry</label>
+                  <DatePicker
+                    id="v-road"
+                    value={roadworthinessExpiry}
+                    onChange={setRoadworthinessExpiry}
+                    placeholder="Select expiry date"
+                  />
+                </div>
               </div>
 
               {error && <p className="error">{error}</p>}
@@ -371,208 +432,359 @@ export function VehiclesManager({
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Fleet Vehicles ({vehicles.length})</h2>
-        {error && <p className="error">{error}</p>}
-        {notice && <p style={{ color: "var(--uhas-emerald-600)", fontWeight: 600 }}>{notice}</p>}
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Reg. No.</th>
-                <th>Vehicle</th>
-                <th>Fuel / Tank</th>
-                <th>Odometer</th>
-                <th>Assigned To</th>
-                <th>Next Service</th>
-                {canManage && <th>Action</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {vehicles.length === 0 ? (
-                <tr>
-                  <td colSpan={canManage ? 7 : 6} className="muted">
-                    No vehicles registered yet.
-                  </td>
-                </tr>
-              ) : (
-                vehicles.map((v) => (
-                  <Fragment key={v.id}>
+        {(() => {
+          const q = search.trim().toLowerCase();
+          const filteredVehicles = vehicles.filter((v) => {
+            if (fleetFilter === "assigned" && !v.assigned_driver_id) return false;
+            if (fleetFilter === "unassigned" && v.assigned_driver_id) return false;
+            if (fleetFilter === "attention") {
+              const needsAttention =
+                v.odometer_status === "faulty" ||
+                getExpiryTone(v.next_service_due_date) === "expired" ||
+                getExpiryTone(v.next_service_due_date) === "soon" ||
+                getExpiryTone(v.insurance_expiry_date) === "expired" ||
+                getExpiryTone(v.insurance_expiry_date) === "soon" ||
+                getExpiryTone(v.roadworthiness_expiry_date) === "expired" ||
+                getExpiryTone(v.roadworthiness_expiry_date) === "soon";
+              if (!needsAttention) return false;
+            }
+            if (!q) return true;
+            return [
+              v.registration_number,
+              v.chassis_number,
+              v.make,
+              v.model,
+              v.assigned_driver_name,
+              v.assigned_department_name,
+            ]
+              .filter(Boolean)
+              .some((val) => String(val).toLowerCase().includes(q));
+          });
+
+          return (
+            <>
+              <div className="filter-bar">
+                <h2 style={{ margin: 0 }}>Fleet Vehicles ({filteredVehicles.length})</h2>
+                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    type="search"
+                    className="search-input"
+                    placeholder="Search plate, make, model, driver, unit..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  {(
+                    [
+                      ["all", "All"],
+                      ["assigned", "Assigned"],
+                      ["unassigned", "Unassigned"],
+                      ["attention", "Expiring / Faulty"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`nav-pill ${fleetFilter === key ? "nav-pill-active" : ""}`}
+                      onClick={() => setFleetFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {error && <p className="error">{error}</p>}
+              {notice && <p style={{ color: "var(--uhas-emerald-600)", fontWeight: 600 }}>{notice}</p>}
+              <div className="table-wrap">
+                <table>
+                  <thead>
                     <tr>
-                      <td>
-                        <strong>{v.registration_number}</strong>
-                        <div className="muted" style={{ fontSize: "0.78rem" }}>
-                          {v.chassis_number}
-                        </div>
-                      </td>
-                      <td>
-                        {v.make} {v.model} ({v.model_year})
-                        <div className="muted" style={{ fontSize: "0.78rem" }}>
-                          {v.vehicle_type.replaceAll("_", " ")}
-                        </div>
-                      </td>
-                      <td>
-                        {v.fuel_type} &middot; {v.tank_capacity_litres} L
-                        {v.expected_km_per_litre_min && (
-                          <div className="muted" style={{ fontSize: "0.78rem" }}>
-                            {v.expected_km_per_litre_min}-{v.expected_km_per_litre_max ?? "?"} km/L
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        {v.current_odometer_km} km{" "}
-                        <span className={v.odometer_status === "faulty" ? "badge badge-warn" : "badge"}>
-                          {v.odometer_status}
-                        </span>
-                      </td>
-                      <td>
-                        {v.assigned_driver_name || <span className="muted">No driver</span>}
-                        <div className="muted" style={{ fontSize: "0.78rem" }}>
-                          {v.assigned_department_name || "No department"}
-                        </div>
-                      </td>
-                      <td>{v.next_service_due_date || <span className="muted">Not set</span>}</td>
-                      {canManage && (
-                        <td>
-                          <DropdownMenu
-                            ariaLabel={`Actions for ${v.registration_number}`}
-                            options={[
-                              {
-                                label: editingId === v.id ? "Close editor" : "Edit vehicle",
-                                Icon: editingId === v.id ? <X size={15} /> : <Pencil size={15} />,
-                                onClick: () => (editingId === v.id ? setEditingId(null) : startEdit(v)),
-                              },
-                              {
-                                label: "Archive vehicle",
-                                Icon: <Archive size={15} />,
-                                tone: "danger",
-                                onClick: () => {
-                                  void handleArchive(v.id, v.registration_number);
-                                },
-                              },
-                            ]}
-                          >
-                            Actions
-                          </DropdownMenu>
-                        </td>
-                      )}
+                      <th>Reg. No.</th>
+                      <th>Vehicle</th>
+                      <th>Fuel / Tank</th>
+                      <th>Odometer</th>
+                      <th>Assigned To</th>
+                      <th>Service &amp; Compliance</th>
+                      {canManage && <th>Action</th>}
                     </tr>
-                    {editingId === v.id && (
+                  </thead>
+                  <tbody>
+                    {filteredVehicles.length === 0 ? (
                       <tr>
-                        <td colSpan={7} style={{ background: "#f7faf8", padding: "14px 16px" }}>
-                          <form onSubmit={handleSaveEdit}>
-                            <div className="form-grid" style={{ marginBottom: 10 }}>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-reg-${v.id}`}>Registration No.</label>
-                                <input id={`ev-reg-${v.id}`} required value={editReg} onChange={(e) => setEditReg(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-make-${v.id}`}>Make</label>
-                                <input id={`ev-make-${v.id}`} required value={editMake} onChange={(e) => setEditMake(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-model-${v.id}`}>Model</label>
-                                <input id={`ev-model-${v.id}`} required value={editModel} onChange={(e) => setEditModel(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-year-${v.id}`}>Year</label>
-                                <input id={`ev-year-${v.id}`} type="number" required value={editYear} onChange={(e) => setEditYear(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-fuel-${v.id}`}>Fuel Type</label>
-                                <SelectMenu
-                                  id={`ev-fuel-${v.id}`}
-                                  value={editFuel}
-                                  onChange={setEditFuel}
-                                  options={[
-                                    { value: "diesel", label: "Diesel" },
-                                    { value: "petrol", label: "Petrol" },
-                                  ]}
-                                />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-tank-${v.id}`}>Tank Size (L)</label>
-                                <input id={`ev-tank-${v.id}`} type="number" step="0.1" required value={editTank} onChange={(e) => setEditTank(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-kmmin-${v.id}`}>Expected km/L Min</label>
-                                <input id={`ev-kmmin-${v.id}`} type="number" step="0.1" value={editKmMin} onChange={(e) => setEditKmMin(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-kmmax-${v.id}`}>Expected km/L Max</label>
-                                <input id={`ev-kmmax-${v.id}`} type="number" step="0.1" value={editKmMax} onChange={(e) => setEditKmMax(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-odo-${v.id}`}>Odometer (km)</label>
-                                <input id={`ev-odo-${v.id}`} type="number" step="0.1" required value={editOdo} onChange={(e) => setEditOdo(e.target.value)} />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-odost-${v.id}`}>Odometer Status</label>
-                                <SelectMenu
-                                  id={`ev-odost-${v.id}`}
-                                  value={editOdoStatus}
-                                  onChange={setEditOdoStatus}
-                                  options={[
-                                    { value: "working", label: "Working" },
-                                    { value: "faulty", label: "Faulty" },
-                                  ]}
-                                />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-driver-${v.id}`}>Assigned Driver</label>
-                                <SelectMenu
-                                  id={`ev-driver-${v.id}`}
-                                  value={editDriverId}
-                                  onChange={setEditDriverId}
-                                  options={[
-                                    { value: "", label: "Unassigned" },
-                                    ...drivers.map((d) => ({ value: d.id, label: d.full_name || "" })),
-                                  ]}
-                                />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-dept-${v.id}`}>Assigned Department</label>
-                                <SelectMenu
-                                  id={`ev-dept-${v.id}`}
-                                  value={editDeptId}
-                                  onChange={setEditDeptId}
-                                  options={[
-                                    { value: "", label: "Unassigned" },
-                                    ...departments.map((d) => ({ value: d.id, label: d.name || "" })),
-                                  ]}
-                                />
-                              </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
-                                <label htmlFor={`ev-svc-${v.id}`}>Next Service Date</label>
-                                <DatePicker
-                                  id={`ev-svc-${v.id}`}
-                                  value={editServiceDate}
-                                  onChange={setEditServiceDate}
-                                  placeholder="Select service date"
-                                />
-                              </div>
-                            </div>
-                            <div className="row" style={{ gap: 8 }}>
-                              <button className="btn" type="submit" disabled={savingEdit}>
-                                {savingEdit ? "Saving..." : "Save changes"}
-                              </button>
-                              <button
-                                className="btn btn-secondary"
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </form>
+                        <td colSpan={canManage ? 7 : 6} className="muted">
+                          {vehicles.length === 0 ? "No vehicles registered yet." : "No vehicles match your filter."}
                         </td>
                       </tr>
+                    ) : (
+                      filteredVehicles.map((v) => {
+                        const svcTone = getExpiryTone(v.next_service_due_date);
+                        const insTone = getExpiryTone(v.insurance_expiry_date);
+                        const roadTone = getExpiryTone(v.roadworthiness_expiry_date);
+                        return (
+                          <Fragment key={v.id}>
+                            <tr>
+                              <td>
+                                <strong>{v.registration_number}</strong>
+                                <div className="muted" style={{ fontSize: "0.78rem" }}>
+                                  {v.chassis_number}
+                                </div>
+                              </td>
+                              <td>
+                                {v.make} {v.model} ({v.model_year})
+                                <div className="muted" style={{ fontSize: "0.78rem" }}>
+                                  {v.vehicle_type.replaceAll("_", " ")}
+                                </div>
+                              </td>
+                              <td>
+                                {v.fuel_type} &middot; {v.tank_capacity_litres} L
+                                {v.expected_km_per_litre_min && (
+                                  <div className="muted" style={{ fontSize: "0.78rem" }}>
+                                    {v.expected_km_per_litre_min}-{v.expected_km_per_litre_max ?? "?"} km/L
+                                  </div>
+                                )}
+                              </td>
+                              <td>
+                                {v.current_odometer_km} km{" "}
+                                <span className={v.odometer_status === "faulty" ? "badge badge-warn" : "badge"}>
+                                  {v.odometer_status}
+                                </span>
+                              </td>
+                              <td>
+                                {v.assigned_driver_name || <span className="muted">No driver</span>}
+                                <div className="muted" style={{ fontSize: "0.78rem" }}>
+                                  {v.assigned_department_name || "No department"}
+                                </div>
+                              </td>
+                              <td style={{ fontSize: "0.78rem" }}>
+                                <div>
+                                  <span className="muted">Svc: </span>
+                                  {v.next_service_due_date ? (
+                                    <span
+                                      className={
+                                        svcTone === "expired"
+                                          ? "badge badge-danger"
+                                          : svcTone === "soon"
+                                            ? "badge badge-warn"
+                                            : undefined
+                                      }
+                                    >
+                                      {v.next_service_due_date.slice(0, 10)}
+                                    </span>
+                                  ) : (
+                                    <span className="muted">Not set</span>
+                                  )}
+                                  {v.next_service_due_km ? ` (${v.next_service_due_km} km)` : ""}
+                                </div>
+                                <div style={{ marginTop: 3 }}>
+                                  <span className="muted">Ins: </span>
+                                  {v.insurance_expiry_date ? (
+                                    <span
+                                      className={
+                                        insTone === "expired"
+                                          ? "badge badge-danger"
+                                          : insTone === "soon"
+                                            ? "badge badge-warn"
+                                            : undefined
+                                      }
+                                    >
+                                      {v.insurance_expiry_date.slice(0, 10)}
+                                    </span>
+                                  ) : (
+                                    <span className="muted">Not set</span>
+                                  )}
+                                </div>
+                                <div style={{ marginTop: 3 }}>
+                                  <span className="muted">Road: </span>
+                                  {v.roadworthiness_expiry_date ? (
+                                    <span
+                                      className={
+                                        roadTone === "expired"
+                                          ? "badge badge-danger"
+                                          : roadTone === "soon"
+                                            ? "badge badge-warn"
+                                            : undefined
+                                      }
+                                    >
+                                      {v.roadworthiness_expiry_date.slice(0, 10)}
+                                    </span>
+                                  ) : (
+                                    <span className="muted">Not set</span>
+                                  )}
+                                </div>
+                              </td>
+                              {canManage && (
+                                <td>
+                                  <DropdownMenu
+                                    ariaLabel={`Actions for ${v.registration_number}`}
+                                    options={[
+                                      {
+                                        label: editingId === v.id ? "Close editor" : "Edit vehicle",
+                                        Icon: editingId === v.id ? <X size={15} /> : <Pencil size={15} />,
+                                        onClick: () => (editingId === v.id ? setEditingId(null) : startEdit(v)),
+                                      },
+                                      {
+                                        label: "Archive vehicle",
+                                        Icon: <Archive size={15} />,
+                                        tone: "danger",
+                                        onClick: () => {
+                                          void handleArchive(v.id, v.registration_number);
+                                        },
+                                      },
+                                    ]}
+                                  >
+                                    Actions
+                                  </DropdownMenu>
+                                </td>
+                              )}
+                            </tr>
+                            {editingId === v.id && (
+                              <tr>
+                                <td colSpan={7} style={{ background: "#f7faf8", padding: "14px 16px" }}>
+                                  <form onSubmit={handleSaveEdit}>
+                                    <div className="form-grid-3" style={{ marginBottom: 12 }}>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-reg-${v.id}`}>Registration No.</label>
+                                        <input id={`ev-reg-${v.id}`} required value={editReg} onChange={(e) => setEditReg(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-make-${v.id}`}>Make</label>
+                                        <input id={`ev-make-${v.id}`} required value={editMake} onChange={(e) => setEditMake(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-model-${v.id}`}>Model</label>
+                                        <input id={`ev-model-${v.id}`} required value={editModel} onChange={(e) => setEditModel(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-year-${v.id}`}>Year</label>
+                                        <input id={`ev-year-${v.id}`} type="number" required value={editYear} onChange={(e) => setEditYear(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-fuel-${v.id}`}>Fuel Type</label>
+                                        <SelectMenu
+                                          id={`ev-fuel-${v.id}`}
+                                          value={editFuel}
+                                          onChange={setEditFuel}
+                                          options={[
+                                            { value: "diesel", label: "Diesel" },
+                                            { value: "petrol", label: "Petrol" },
+                                          ]}
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-tank-${v.id}`}>Tank Size (L)</label>
+                                        <input id={`ev-tank-${v.id}`} type="number" step="0.1" required value={editTank} onChange={(e) => setEditTank(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-kmmin-${v.id}`}>Expected km/L Min</label>
+                                        <input id={`ev-kmmin-${v.id}`} type="number" step="0.1" value={editKmMin} onChange={(e) => setEditKmMin(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-kmmax-${v.id}`}>Expected km/L Max</label>
+                                        <input id={`ev-kmmax-${v.id}`} type="number" step="0.1" value={editKmMax} onChange={(e) => setEditKmMax(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-odo-${v.id}`}>Odometer (km)</label>
+                                        <input id={`ev-odo-${v.id}`} type="number" step="0.1" required value={editOdo} onChange={(e) => setEditOdo(e.target.value)} />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-odost-${v.id}`}>Odometer Status</label>
+                                        <SelectMenu
+                                          id={`ev-odost-${v.id}`}
+                                          value={editOdoStatus}
+                                          onChange={setEditOdoStatus}
+                                          options={[
+                                            { value: "working", label: "Working" },
+                                            { value: "faulty", label: "Faulty" },
+                                          ]}
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-driver-${v.id}`}>Assigned Driver</label>
+                                        <SelectMenu
+                                          id={`ev-driver-${v.id}`}
+                                          value={editDriverId}
+                                          onChange={setEditDriverId}
+                                          options={[
+                                            { value: "", label: "Unassigned" },
+                                            ...drivers.map((d) => ({ value: d.id, label: d.full_name || "" })),
+                                          ]}
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-dept-${v.id}`}>Assigned Department</label>
+                                        <SelectMenu
+                                          id={`ev-dept-${v.id}`}
+                                          value={editDeptId}
+                                          onChange={setEditDeptId}
+                                          options={[
+                                            { value: "", label: "Unassigned" },
+                                            ...departments.map((d) => ({ value: d.id, label: d.name || "" })),
+                                          ]}
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-svc-${v.id}`}>Next Service Date</label>
+                                        <DatePicker
+                                          id={`ev-svc-${v.id}`}
+                                          value={editServiceDate}
+                                          onChange={setEditServiceDate}
+                                          placeholder="Select service date"
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-svckm-${v.id}`}>Next Service Due (km)</label>
+                                        <input
+                                          id={`ev-svckm-${v.id}`}
+                                          type="number"
+                                          step="0.1"
+                                          value={editServiceKm}
+                                          onChange={(e) => setEditServiceKm(e.target.value)}
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-ins-${v.id}`}>Insurance Expiry</label>
+                                        <DatePicker
+                                          id={`ev-ins-${v.id}`}
+                                          value={editInsuranceExpiry}
+                                          onChange={setEditInsuranceExpiry}
+                                          placeholder="Select expiry date"
+                                        />
+                                      </div>
+                                      <div className="field" style={{ marginBottom: 0 }}>
+                                        <label htmlFor={`ev-road-${v.id}`}>Roadworthiness Expiry</label>
+                                        <DatePicker
+                                          id={`ev-road-${v.id}`}
+                                          value={editRoadworthinessExpiry}
+                                          onChange={setEditRoadworthinessExpiry}
+                                          placeholder="Select expiry date"
+                                        />
+                                      </div>
+                                    </div>
+                                    <div className="row" style={{ gap: 8 }}>
+                                      <button className="btn" type="submit" disabled={savingEdit}>
+                                        {savingEdit ? "Saving..." : "Save changes"}
+                                      </button>
+                                      <button
+                                        className="btn btn-secondary"
+                                        type="button"
+                                        onClick={() => setEditingId(null)}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </form>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
+                        );
+                      })
                     )}
-                  </Fragment>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                  </tbody>
+                </table>
+              </div>
+            </>
+          );
+        })()}
       </div>
     </>
   );

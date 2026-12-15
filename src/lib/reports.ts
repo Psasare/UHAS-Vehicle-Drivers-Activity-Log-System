@@ -24,6 +24,8 @@ export interface FleetReportData {
     approved_fuel_cost: number;
     avg_km_per_litre: number | null;
     approved_maintenance_cost: number;
+    approved_daily_expenses_cost: number;
+    approved_workshop_maintenance_cost: number;
     open_anomalies: number;
     unread_alerts: number;
   };
@@ -113,8 +115,11 @@ export async function getScopedFleetReport(user: FleetUserRow, rawFilters: Repor
          AND ($5::uuid IS NULL OR driver_id = $5::uuid)`,
       baseParams
     ),
-    query<{ cost: string }>(
-      `SELECT COALESCE(SUM(cost), 0)::text AS cost
+    query<{ cost: string; daily_cost: string; workshop_cost: string }>(
+      `SELECT
+         COALESCE(SUM(cost), 0)::text AS cost,
+         COALESCE(SUM(CASE WHEN work_type IN ('car_wash', 'tolls_parking', 'lubricants_fluids', 'spare_parts', 'daily_expense') THEN cost ELSE 0 END), 0)::text AS daily_cost,
+         COALESCE(SUM(CASE WHEN work_type NOT IN ('car_wash', 'tolls_parking', 'lubricants_fluids', 'spare_parts', 'daily_expense') THEN cost ELSE 0 END), 0)::text AS workshop_cost
        FROM public.maintenance_entries
        WHERE archived_at IS NULL
          AND approval_status = 'approved'
@@ -304,6 +309,8 @@ export async function getScopedFleetReport(user: FleetUserRow, rawFilters: Repor
       approved_fuel_cost: Number(Number(fuelAgg.rows[0]?.cost ?? 0).toFixed(2)),
       avg_km_per_litre: fuelAgg.rows[0]?.avg_km_l ? Number(fuelAgg.rows[0].avg_km_l) : null,
       approved_maintenance_cost: Number(Number(maintAgg.rows[0]?.cost ?? 0).toFixed(2)),
+      approved_daily_expenses_cost: Number(Number(maintAgg.rows[0]?.daily_cost ?? 0).toFixed(2)),
+      approved_workshop_maintenance_cost: Number(Number(maintAgg.rows[0]?.workshop_cost ?? 0).toFixed(2)),
       open_anomalies: Number(anomAgg.rows[0]?.count ?? 0),
       unread_alerts: Number(alertAgg.rows[0]?.count ?? 0),
     },

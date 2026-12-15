@@ -10,6 +10,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 
 export interface DriverItem {
   id: string;
+  auth_user_id: string | null;
   staff_id: string | null;
   phone_number: string | null;
   email: string | null;
@@ -22,6 +23,13 @@ export interface DriverItem {
   license_class: string | null;
   license_expiry_date: string | null;
   assigned_vehicle_reg: string | null;
+}
+
+function generateStrongPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
 }
 
 export function DriversManager({
@@ -44,11 +52,18 @@ export function DriversManager({
   const [staffId, setStaffId] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [gender, setGender] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [licenseClass, setLicenseClass] = useState("C");
   const [licenseExpiry, setLicenseExpiry] = useState("");
+  const [createdBanner, setCreatedBanner] = useState<{
+    fullName: string;
+    email: string;
+    password: string;
+  } | null>(null);
+  const [search, setSearch] = useState("");
 
   // Edit driver personal details state
   const [editingDriver, setEditingDriver] = useState<DriverItem | null>(null);
@@ -136,16 +151,21 @@ export function DriversManager({
     e.preventDefault();
     setError(null);
     setNotice(null);
+    setCreatedBanner(null);
     setSaving(true);
     try {
+      const submittedName = fullName.trim();
+      const submittedEmail = email.trim().toLowerCase();
+      const submittedPassword = password;
       const res = await fetch("/api/v1/drivers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          full_name: fullName,
+          full_name: submittedName,
           staff_id: staffId || null,
           phone_number: phoneNumber,
-          email: email || null,
+          email: submittedEmail,
+          password: submittedPassword,
           gender: gender || null,
           department_id: departmentId || null,
           license_number: licenseNumber,
@@ -158,14 +178,20 @@ export function DriversManager({
         setError(data.error || "Could not create driver.");
         return;
       }
+      setCreatedBanner({
+        fullName: submittedName,
+        email: submittedEmail,
+        password: submittedPassword,
+      });
       setFullName("");
       setStaffId("");
       setPhoneNumber("");
       setEmail("");
+      setPassword("");
       setGender("");
       setLicenseNumber("");
       setLicenseExpiry("");
-      setNotice("Driver profile saved.");
+      setNotice("Login-ready driver account created.");
       await refreshDrivers();
     } finally {
       setSaving(false);
@@ -231,7 +257,18 @@ export function DriversManager({
                 </div>
                 <div className="field">
                   <label htmlFor="d-email">Email Address</label>
-                  <input id="d-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <input id="d-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="d-pass">Temporary Password</label>
+                  <input
+                    id="d-pass"
+                    type="text"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
                 </div>
                 <div className="field">
                   <label htmlFor="d-staff">Staff ID</label>
@@ -290,9 +327,29 @@ export function DriversManager({
                 </div>
               </div>
               {error && !editingDriver && <p className="error">{error}</p>}
-              <button className="btn" type="submit" disabled={saving || departments.length === 0}>
-                {saving ? "Saving..." : "Save driver"}
-              </button>
+              {createdBanner && (
+                <div className="card status-banner-ok" style={{ padding: "12px 16px", marginBottom: 12 }}>
+                  <strong style={{ display: "block", marginBottom: 4 }}>
+                    Driver account ready for {createdBanner.fullName}
+                  </strong>
+                  <div className="muted" style={{ fontSize: "0.84rem" }}>
+                    Email: <code>{createdBanner.email}</code> &middot; Temporary password:{" "}
+                    <code>{createdBanner.password}</code>
+                  </div>
+                </div>
+              )}
+              <div className="row" style={{ gap: 10 }}>
+                <button className="btn" type="submit" disabled={saving || departments.length === 0}>
+                  {saving ? "Creating..." : "Create driver account"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setPassword(generateStrongPassword())}
+                >
+                  Generate password
+                </button>
+              </div>
             </form>
           </div>
         </details>
@@ -305,7 +362,28 @@ export function DriversManager({
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Drivers ({drivers.length})</h2>
+        <div className="filter-bar">
+          <h2 style={{ margin: 0 }}>
+            Drivers (
+            {
+              drivers.filter((d) => {
+                const q = search.trim().toLowerCase();
+                if (!q) return true;
+                return [d.full_name, d.email, d.phone_number, d.staff_id, d.license_number, d.department_name, d.assigned_vehicle_reg]
+                  .filter(Boolean)
+                  .some((v) => String(v).toLowerCase().includes(q));
+              }).length
+            }
+            )
+          </h2>
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search driver, email, phone, license, plate..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         <div className="table-wrap">
           <table>
             <thead>
@@ -320,14 +398,33 @@ export function DriversManager({
               </tr>
             </thead>
             <tbody>
-              {drivers.length === 0 ? (
-                <tr>
-                  <td colSpan={canManage ? 7 : 6} className="muted">
-                    No drivers registered yet.
-                  </td>
-                </tr>
-              ) : (
-                drivers.map((d) => {
+              {(() => {
+                const q = search.trim().toLowerCase();
+                const visibleDrivers = q
+                  ? drivers.filter((d) =>
+                      [
+                        d.full_name,
+                        d.email,
+                        d.phone_number,
+                        d.staff_id,
+                        d.license_number,
+                        d.department_name,
+                        d.assigned_vehicle_reg,
+                      ]
+                        .filter(Boolean)
+                        .some((v) => String(v).toLowerCase().includes(q))
+                    )
+                  : drivers;
+                if (visibleDrivers.length === 0) {
+                  return (
+                    <tr>
+                      <td colSpan={canManage ? 7 : 6} className="muted">
+                        {drivers.length === 0 ? "No drivers registered yet." : "No drivers match your search."}
+                      </td>
+                    </tr>
+                  );
+                }
+                return visibleDrivers.map((d) => {
                   const isEditingRow = editingDriver?.id === d.id;
                   return (
                     <Fragment key={d.id}>
@@ -337,6 +434,11 @@ export function DriversManager({
                           <div className="muted" style={{ fontSize: "0.78rem" }}>
                             {d.staff_id || "No staff ID"}
                             {d.gender ? ` · ${d.gender.replaceAll("_", " ")}` : ""}
+                          </div>
+                          <div style={{ marginTop: 4 }}>
+                            <span className={d.auth_user_id ? "badge" : "badge badge-warn"} style={{ fontSize: "0.7rem" }}>
+                              {d.auth_user_id ? "Login ready" : "No login"}
+                            </span>
                           </div>
                         </td>
                         <td>
@@ -564,8 +666,8 @@ export function DriversManager({
                       )}
                     </Fragment>
                   );
-                })
-              )}
+                });
+              })()}
             </tbody>
           </table>
         </div>

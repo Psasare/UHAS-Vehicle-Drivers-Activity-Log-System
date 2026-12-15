@@ -22,7 +22,9 @@ export async function generateExcelReport(report: FleetReportData): Promise<Buff
     { metric: "Approved Fuel Bought (L)", value: report.summary.approved_fuel_litres },
     { metric: "Approved Fuel Cost (GHS)", value: report.summary.approved_fuel_cost },
     { metric: "Average Full-Tank km/L", value: report.summary.avg_km_per_litre ?? "N/A" },
-    { metric: "Approved Maintenance Cost (GHS)", value: report.summary.approved_maintenance_cost },
+    { metric: "Approved Daily Expenses (GHS)", value: report.summary.approved_daily_expenses_cost },
+    { metric: "Approved Workshop Maintenance (GHS)", value: report.summary.approved_workshop_maintenance_cost },
+    { metric: "Total Expenses & Maintenance (GHS)", value: report.summary.approved_maintenance_cost },
     { metric: "Open Anomaly Flags", value: report.summary.open_anomalies },
     { metric: "Unread Alerts", value: report.summary.unread_alerts },
   ]);
@@ -118,7 +120,10 @@ export async function generatePdfReport(report: FleetReportData): Promise<Buffer
     `Approved Fuel: ${report.summary.approved_fuel_litres} L   |   Fuel Spend: GHS ${report.summary.approved_fuel_cost.toFixed(2)}   |   Avg km/L: ${report.summary.avg_km_per_litre ?? "N/A"}`
   );
   drawLine(
-    `Approved Maintenance: GHS ${report.summary.approved_maintenance_cost.toFixed(2)}   |   Open Anomalies: ${report.summary.open_anomalies}   |   Unread Alerts: ${report.summary.unread_alerts}`
+    `Daily Expenses: GHS ${report.summary.approved_daily_expenses_cost.toFixed(2)}   |   Workshop Maintenance: GHS ${report.summary.approved_workshop_maintenance_cost.toFixed(2)}`
+  );
+  drawLine(
+    `Total Expenses & Maintenance: GHS ${report.summary.approved_maintenance_cost.toFixed(2)}   |   Open Anomalies: ${report.summary.open_anomalies}   |   Unread Alerts: ${report.summary.unread_alerts}`
   );
   y -= 10;
 
