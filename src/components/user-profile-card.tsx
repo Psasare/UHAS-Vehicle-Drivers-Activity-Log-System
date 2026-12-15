@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera } from "lucide-react";
+import { Building2, Camera, Hash, Mail, Phone, ShieldCheck } from "lucide-react";
 import { formatRoleLabel } from "@/lib/auth/roles";
 import type { FullUserProfile } from "@/lib/user-profile";
 
@@ -40,6 +40,18 @@ export function UserProfileCard({
 
   return (
     <section className="profile-card" aria-label="Profile card">
+      <div className="profile-card-topbar">
+        <span className="profile-card-brand">UHAS Fleet</span>
+        <span
+          className={
+            isActive ? "profile-card-status" : "profile-card-status profile-card-status-muted"
+          }
+        >
+          <span className="profile-card-status-dot" aria-hidden="true" />
+          {profile.account_status}
+        </span>
+      </div>
+
       <div className="profile-avatar-wrap">
         <button
           type="button"
@@ -54,11 +66,6 @@ export function UserProfileCard({
               <img src={photoUrl} alt={profile.full_name} className="profile-avatar-img" />
             ) : (
               <span className="profile-avatar-initials">{getInitials(profile.full_name)}</span>
-            )}
-            {canManagePhoto && (
-              <span className="profile-avatar-overlay" aria-hidden="true">
-                <Camera size={24} />
-              </span>
             )}
           </span>
         </button>
@@ -86,29 +93,91 @@ export function UserProfileCard({
         {profile.department_name && (
           <span className="profile-pill">{profile.department_name}</span>
         )}
-
-        {profile.staff_id && (
-          <span className="profile-pill">{profile.staff_id}</span>
-        )}
       </div>
 
-      <div className="profile-details">
-        <p className="profile-detail-primary">{profile.email || "No email on file"}</p>
+      <div className="profile-info-sheet">
+        <div className="profile-info-row">
+          <span className="profile-info-key">
+            <Mail size={14} aria-hidden="true" />
+            Email
+          </span>
+          <span
+            className={
+              profile.email ? "profile-info-val" : "profile-info-val profile-info-val-muted"
+            }
+          >
+            {profile.email || "Not set"}
+          </span>
+        </div>
 
-        {profile.phone_number && (
-          <p className="profile-detail-secondary">{profile.phone_number}</p>
-        )}
+        <div className="profile-info-row">
+          <span className="profile-info-key">
+            <Hash size={14} aria-hidden="true" />
+            Staff ID
+          </span>
+          <span
+            className={
+              profile.staff_id
+                ? "profile-info-val profile-info-val-mono"
+                : "profile-info-val profile-info-val-muted"
+            }
+          >
+            {profile.staff_id || "Not assigned"}
+          </span>
+        </div>
+
+        <div className="profile-info-row">
+          <span className="profile-info-key">
+            <Phone size={14} aria-hidden="true" />
+            Phone
+          </span>
+          <span
+            className={
+              profile.phone_number ? "profile-info-val" : "profile-info-val profile-info-val-muted"
+            }
+          >
+            {profile.phone_number || "Not set"}
+          </span>
+        </div>
+
+        <div className="profile-info-row">
+          <span className="profile-info-key">
+            <Building2 size={14} aria-hidden="true" />
+            Unit
+          </span>
+          <span
+            className={
+              profile.department_name
+                ? "profile-info-val"
+                : "profile-info-val profile-info-val-muted"
+            }
+          >
+            {profile.department_name || "Unassigned"}
+          </span>
+        </div>
 
         {isDriver && (
-          <div className="profile-license-line">
+          <div className="profile-info-row">
+            <span className="profile-info-key">
+              <ShieldCheck size={14} aria-hidden="true" />
+              License
+            </span>
             {profile.license_number ? (
-              <>
-                License {profile.license_number}
-                {profile.license_class ? ` · Class ${profile.license_class}` : ""}
-                {profile.license_expiry_date ? ` · Exp ${profile.license_expiry_date}` : ""}
-              </>
+              <span className="profile-info-val profile-info-val-mono">
+                {profile.license_number}
+                {(profile.license_class || profile.license_expiry_date) && (
+                  <span className="profile-info-sub">
+                    {[
+                      profile.license_class ? `Class ${profile.license_class}` : null,
+                      profile.license_expiry_date ? `Exp ${profile.license_expiry_date}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+              </span>
             ) : (
-              "Driver license not recorded"
+              <span className="profile-info-val profile-info-val-muted">Not recorded</span>
             )}
           </div>
         )}
