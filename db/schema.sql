@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
     role                    VARCHAR(32) NOT NULL DEFAULT 'driver'
                             CHECK (role IN ('driver', 'fleet_officer', 'department_head', 'management_auditor', 'it_admin', 'supervisory_admin')),
     department_id           UUID REFERENCES departments(id),
+    passport_photo_key      TEXT, -- Private S3/local object key for user passport photo
     password_hash           TEXT,
     must_change_password    BOOLEAN NOT NULL DEFAULT FALSE,
     failed_login_attempts   INTEGER NOT NULL DEFAULT 0,

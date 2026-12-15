@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
-export type MediaPurpose = "fuel_receipt" | "expense_receipt" | "driver_passport";
+export type MediaPurpose = "fuel_receipt" | "expense_receipt" | "driver_passport" | "user_passport";
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -17,7 +17,7 @@ const EXT_TO_MIME: Record<string, string> = {
   png: "image/png",
 };
 
-const KEY_PATTERN = /^(fuel_receipt|expense_receipt|driver_passport)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(jpg|webp|png)$/i;
+const KEY_PATTERN = /^(fuel_receipt|expense_receipt|driver_passport|user_passport)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(jpg|webp|png)$/i;
 export const MAX_MEDIA_BYTES = 2 * 1024 * 1024; // 2 MB
 
 let cachedS3Client: S3Client | null = null;
@@ -59,7 +59,12 @@ function getLocalMediaRoot(): string {
 }
 
 export function isValidMediaPurpose(value: unknown): value is MediaPurpose {
-  return value === "fuel_receipt" || value === "expense_receipt" || value === "driver_passport";
+  return (
+    value === "fuel_receipt" ||
+    value === "expense_receipt" ||
+    value === "driver_passport" ||
+    value === "user_passport"
+  );
 }
 
 export function parseMediaKey(key: string): {

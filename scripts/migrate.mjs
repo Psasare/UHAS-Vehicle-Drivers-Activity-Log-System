@@ -57,6 +57,20 @@ async function runMigration() {
       ));
     `);
 
+    // Allow every role user to store a private passport photo key on public.users
+    await client.query(`
+      ALTER TABLE public.users
+      ADD COLUMN IF NOT EXISTS passport_photo_key TEXT;
+    `);
+    await client.query(`
+      UPDATE public.users u
+      SET passport_photo_key = dp.passport_photo_key
+      FROM public.driver_profiles dp
+      WHERE dp.user_id = u.id
+        AND u.passport_photo_key IS NULL
+        AND dp.passport_photo_key IS NOT NULL;
+    `);
+
     await client.query("COMMIT");
 
     const { rows } = await client.query(
