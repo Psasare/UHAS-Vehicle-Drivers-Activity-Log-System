@@ -215,85 +215,122 @@ export function DriversManager({
               </div>
             )}
             <form onSubmit={handleCreate}>
-              <div className="form-grid">
-                <div className="field">
-                  <label htmlFor="d-name">Full Name</label>
-                  <input id="d-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-staff">Staff ID</label>
-                  <input id="d-staff" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-phone">Phone Number</label>
-                  <input
-                    id="d-phone"
-                    required
-                    placeholder="0240000000"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-email">Email (optional)</label>
-                  <input id="d-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-gender">Gender (optional)</label>
-                  <SelectMenu
-                    id="d-gender"
-                    value={gender}
-                    onChange={setGender}
-                    options={[
-                      { value: "", label: "Not specified" },
-                      { value: "male", label: "Male" },
-                      { value: "female", label: "Female" },
-                      { value: "other", label: "Other" },
-                      { value: "prefer_not_to_say", label: "Prefer not to say" },
-                    ]}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-dept">Unit / Department / Institute (required)</label>
-                  <SelectMenu
-                    id="d-dept"
-                    required
-                    value={departmentId}
-                    onChange={setDepartmentId}
-                    options={[
-                      { value: "", label: "Select a unit, department, or institute" },
-                      ...departments.map((d) => ({ value: d.id, label: d.name })),
-                    ]}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-lic">License Number</label>
-                  <input
-                    id="d-lic"
-                    required
-                    value={licenseNumber}
-                    onChange={(e) => setLicenseNumber(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-class">License Class</label>
-                  <input id="d-class" required value={licenseClass} onChange={(e) => setLicenseClass(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="d-exp">License Expiry</label>
-                  <DatePicker
-                    id="d-exp"
-                    required
-                    value={licenseExpiry}
-                    onChange={setLicenseExpiry}
-                    placeholder="Select expiry date"
-                  />
+              <div className="form-section">
+                <h3 className="form-section-title">Personal &amp; contact details</h3>
+                <div className="form-grid-3">
+                  <div className="field">
+                    <label htmlFor="d-name">
+                      <span>Full Name</span>
+                      <span className="field-meta field-meta-required">Required</span>
+                    </label>
+                    <input id="d-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-phone">
+                      <span>Phone Number</span>
+                      <span className="field-meta field-meta-required">Required</span>
+                    </label>
+                    <input
+                      id="d-phone"
+                      required
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-email">
+                      <span>Email Address</span>
+                      <span className="field-meta">Optional</span>
+                    </label>
+                    <input id="d-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-staff">
+                      <span>Staff ID</span>
+                      <span className="field-meta">Optional</span>
+                    </label>
+                    <input id="d-staff" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-gender">
+                      <span>Gender</span>
+                      <span className="field-meta">Optional</span>
+                    </label>
+                    <SelectMenu
+                      id="d-gender"
+                      value={gender}
+                      onChange={setGender}
+                      options={[
+                        { value: "", label: "Not specified" },
+                        { value: "male", label: "Male" },
+                        { value: "female", label: "Female" },
+                        { value: "other", label: "Other" },
+                        { value: "prefer_not_to_say", label: "Prefer not to say" },
+                      ]}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-dept">
+                      <span>Department / Unit</span>
+                      <span className="field-meta field-meta-required">Required</span>
+                    </label>
+                    <SelectMenu
+                      id="d-dept"
+                      required
+                      value={departmentId}
+                      onChange={setDepartmentId}
+                      options={[
+                        { value: "", label: "Select a unit, department, or institute" },
+                        ...departments.map((d) => ({ value: d.id, label: d.name })),
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
-              {error && !editingDriver && <p className="error">{error}</p>}
-              <button className="btn" type="submit" disabled={saving || departments.length === 0}>
-                {saving ? "Saving..." : "Save driver"}
-              </button>
+
+              <div className="form-section">
+                <h3 className="form-section-title">Driver license details</h3>
+                <div className="form-grid-3">
+                  <div className="field">
+                    <label htmlFor="d-lic">
+                      <span>License Number</span>
+                      <span className="field-meta field-meta-required">Required</span>
+                    </label>
+                    <input
+                      id="d-lic"
+                      required
+                      value={licenseNumber}
+                      onChange={(e) => setLicenseNumber(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-class">
+                      <span>License Class</span>
+                      <span className="field-meta field-meta-required">Required</span>
+                    </label>
+                    <input id="d-class" required value={licenseClass} onChange={(e) => setLicenseClass(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="d-exp">
+                      <span>License Expiry</span>
+                      <span className="field-meta field-meta-required">Required</span>
+                    </label>
+                    <DatePicker
+                      id="d-exp"
+                      required
+                      value={licenseExpiry}
+                      onChange={setLicenseExpiry}
+                      placeholder="Select expiry date"
+                    />
+                  </div>
+                </div>
+              </div>
+              {error && !editingDriver && <p className="error" style={{ marginTop: 12 }}>{error}</p>}
+              <div style={{ marginTop: 18 }}>
+                <button className="btn" type="submit" disabled={saving || departments.length === 0}>
+                  {saving ? "Saving..." : "Save driver"}
+                </button>
+              </div>
             </form>
           </div>
         </details>
@@ -414,8 +451,8 @@ export function DriversManager({
                               </button>
                             </div>
                             <form onSubmit={handleSaveEdit}>
-                              <div className="form-grid" style={{ marginBottom: 12 }}>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                              <div className="form-grid-3" style={{ marginBottom: 14 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-name-${d.id}`}>Full Name</label>
                                   <input
                                     id={`ed-name-${d.id}`}
@@ -424,7 +461,7 @@ export function DriversManager({
                                     onChange={(e) => setEditName(e.target.value)}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-staff-${d.id}`}>Staff ID</label>
                                   <input
                                     id={`ed-staff-${d.id}`}
@@ -432,7 +469,7 @@ export function DriversManager({
                                     onChange={(e) => setEditStaffId(e.target.value)}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-phone-${d.id}`}>Phone Number</label>
                                   <input
                                     id={`ed-phone-${d.id}`}
@@ -440,8 +477,8 @@ export function DriversManager({
                                     onChange={(e) => setEditPhone(e.target.value)}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
-                                  <label htmlFor={`ed-email-${d.id}`}>Email</label>
+                                <div className="field">
+                                  <label htmlFor={`ed-email-${d.id}`}>Email Address</label>
                                   <input
                                     id={`ed-email-${d.id}`}
                                     type="email"
@@ -449,7 +486,7 @@ export function DriversManager({
                                     onChange={(e) => setEditEmail(e.target.value)}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-gender-${d.id}`}>Gender</label>
                                   <SelectMenu
                                     id={`ed-gender-${d.id}`}
@@ -464,8 +501,11 @@ export function DriversManager({
                                     ]}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
-                                  <label htmlFor={`ed-dept-${d.id}`}>Unit / Department / Institute (required)</label>
+                                <div className="field">
+                                  <label htmlFor={`ed-dept-${d.id}`}>
+                                    <span>Department / Unit</span>
+                                    <span className="field-meta field-meta-required">Required</span>
+                                  </label>
                                   <SelectMenu
                                     id={`ed-dept-${d.id}`}
                                     required
@@ -477,7 +517,7 @@ export function DriversManager({
                                     ]}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-status-${d.id}`}>Account Status</label>
                                   <SelectMenu
                                     id={`ed-status-${d.id}`}
@@ -490,7 +530,7 @@ export function DriversManager({
                                     ]}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-lic-${d.id}`}>License Number</label>
                                   <input
                                     id={`ed-lic-${d.id}`}
@@ -498,7 +538,7 @@ export function DriversManager({
                                     onChange={(e) => setEditLicNumber(e.target.value)}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-class-${d.id}`}>License Class</label>
                                   <input
                                     id={`ed-class-${d.id}`}
@@ -506,7 +546,7 @@ export function DriversManager({
                                     onChange={(e) => setEditLicClass(e.target.value)}
                                   />
                                 </div>
-                                <div className="field" style={{ marginBottom: 0 }}>
+                                <div className="field">
                                   <label htmlFor={`ed-exp-${d.id}`}>License Expiry</label>
                                   <DatePicker
                                     id={`ed-exp-${d.id}`}

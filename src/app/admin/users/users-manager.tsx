@@ -305,94 +305,130 @@ export function UsersManager({
             </div>
           )}
 
-          <div className="form-grid">
-            <div className="field">
-              <label htmlFor="u-name">Full Name</label>
-              <input
-                id="u-name"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-              />
+          <div className="form-section">
+            <h3 className="form-section-title">Account credentials &amp; role</h3>
+            <div className="form-grid-2">
+              <div className="field">
+                <label htmlFor="u-name">
+                  <span>Full Name</span>
+                  <span className="field-meta field-meta-required">Required</span>
+                </label>
+                <input
+                  id="u-name"
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="u-email">
+                  <span>Email Address</span>
+                  <span className="field-meta field-meta-required">Required</span>
+                </label>
+                <input
+                  id="u-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="u-pass">
+                  <span>Temporary Password</span>
+                  <span className="field-meta">Min 8 chars</span>
+                </label>
+                <input
+                  id="u-pass"
+                  type="text"
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="u-role">
+                  <span>Assigned Role</span>
+                  <span className="field-meta field-meta-required">Required</span>
+                </label>
+                <SelectMenu
+                  id="u-role"
+                  value={role}
+                  onChange={(val) => setRole(val as UserRole)}
+                  options={assignableRoles.map((r) => ({
+                    value: r,
+                    label: ROLE_LABELS[r],
+                  }))}
+                />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="u-email">Email Address</label>
-              <input
-                id="u-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="u-pass">Temporary Password (min 8 chars)</label>
-              <input
-                id="u-pass"
-                type="text"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="u-role">Assigned Role</label>
-              <SelectMenu
-                id="u-role"
-                value={role}
-                onChange={(val) => setRole(val as UserRole)}
-                options={assignableRoles.map((r) => ({
-                  value: r,
-                  label: ROLE_LABELS[r],
-                }))}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="u-dept">
-                Unit / Department / Institute {role === "driver" ? "(required for drivers)" : "(optional)"}
-              </label>
-              <SelectMenu
-                id="u-dept"
-                required={role === "driver"}
-                value={departmentId}
-                onChange={setDepartmentId}
-                options={[
-                  {
-                    value: "",
-                    label:
-                      role === "driver"
-                        ? "Select a unit, department, or institute"
-                        : "Unassigned",
-                  },
-                  ...departments.map((d) => ({
-                    value: d.id,
-                    label: `${d.name} (${d.org_type})`,
-                  })),
-                ]}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="u-phone">Phone Number (optional)</label>
-              <input
-                id="u-phone"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="u-staff">Staff ID (optional)</label>
-              <input
-                id="u-staff"
-                value={staffId}
-                onChange={(e) => setStaffId(e.target.value)}
-              />
-            </div>
+          </div>
 
-            {role === "driver" && (
-              <>
+          <div className="form-section">
+            <h3 className="form-section-title">Department &amp; staff details</h3>
+            <div className="form-grid-3">
+              <div className="field">
+                <label htmlFor="u-dept">
+                  <span>Department / Unit</span>
+                  <span className={role === "driver" ? "field-meta field-meta-required" : "field-meta"}>
+                    {role === "driver" ? "Required" : "Optional"}
+                  </span>
+                </label>
+                <SelectMenu
+                  id="u-dept"
+                  required={role === "driver"}
+                  value={departmentId}
+                  onChange={setDepartmentId}
+                  options={[
+                    {
+                      value: "",
+                      label:
+                        role === "driver"
+                          ? "Select a unit, department, or institute"
+                          : "Unassigned",
+                    },
+                    ...departments.map((d) => ({
+                      value: d.id,
+                      label: `${d.name} (${d.org_type})`,
+                    })),
+                  ]}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="u-phone">
+                  <span>Phone Number</span>
+                  <span className="field-meta">Optional</span>
+                </label>
+                <input
+                  id="u-phone"
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="u-staff">
+                  <span>Staff ID</span>
+                  <span className="field-meta">Optional</span>
+                </label>
+                <input
+                  id="u-staff"
+                  value={staffId}
+                  onChange={(e) => setStaffId(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {role === "driver" && (
+            <div className="form-section">
+              <h3 className="form-section-title">Driver license details</h3>
+              <div className="form-grid-3">
                 <div className="field">
-                  <label htmlFor="u-lic">License Number (optional)</label>
+                  <label htmlFor="u-lic">
+                    <span>License Number</span>
+                    <span className="field-meta">Optional</span>
+                  </label>
                   <input
                     id="u-lic"
                     value={licenseNumber}
@@ -400,7 +436,10 @@ export function UsersManager({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="u-lic-class">License Class (optional)</label>
+                  <label htmlFor="u-lic-class">
+                    <span>License Class</span>
+                    <span className="field-meta">Optional</span>
+                  </label>
                   <input
                     id="u-lic-class"
                     value={licenseClass}
@@ -408,7 +447,10 @@ export function UsersManager({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="u-lic-exp">License Expiry (optional)</label>
+                  <label htmlFor="u-lic-exp">
+                    <span>License Expiry</span>
+                    <span className="field-meta">Optional</span>
+                  </label>
                   <DatePicker
                     id="u-lic-exp"
                     value={licenseExpiryDate}
@@ -416,14 +458,14 @@ export function UsersManager({
                     placeholder="Select expiry date"
                   />
                 </div>
-              </>
-            )}
-          </div>
+              </div>
+            </div>
+          )}
 
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" style={{ marginTop: 12 }}>{error}</p>}
 
           {createdBanner && (
-            <div className="card status-banner-ok" style={{ padding: "14px 16px", marginTop: 8 }}>
+            <div className="card status-banner-ok" style={{ padding: "14px 16px", marginTop: 14 }}>
               <strong style={{ display: "block", marginBottom: 4 }}>
                 Account created for {createdBanner.fullName} ({ROLE_LABELS[createdBanner.role]})
               </strong>
@@ -437,13 +479,15 @@ export function UsersManager({
             </div>
           )}
 
-          <button
-            className="btn"
-            type="submit"
-            disabled={saving || (role === "driver" && departments.length === 0)}
-          >
-            {saving ? "Creating account..." : "Assign account"}
-          </button>
+          <div style={{ marginTop: 18 }}>
+            <button
+              className="btn"
+              type="submit"
+              disabled={saving || (role === "driver" && departments.length === 0)}
+            >
+              {saving ? "Creating account..." : "Assign account"}
+            </button>
+          </div>
         </form>
       </div>
 
@@ -605,8 +649,8 @@ export function UsersManager({
                           </div>
 
                           <form onSubmit={handleSaveEditUser}>
-                            <div className="form-grid" style={{ marginBottom: 12 }}>
-                              <div className="field" style={{ marginBottom: 0 }}>
+                            <div className="form-grid-3" style={{ marginBottom: 14 }}>
+                              <div className="field">
                                 <label htmlFor={`eu-name-${u.id}`}>Full Name</label>
                                 <input
                                   id={`eu-name-${u.id}`}
@@ -615,7 +659,7 @@ export function UsersManager({
                                   onChange={(e) => setEditFullName(e.target.value)}
                                 />
                               </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
+                              <div className="field">
                                 <label htmlFor={`eu-phone-${u.id}`}>Phone Number</label>
                                 <input
                                   id={`eu-phone-${u.id}`}
@@ -623,7 +667,7 @@ export function UsersManager({
                                   onChange={(e) => setEditPhone(e.target.value)}
                                 />
                               </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
+                              <div className="field">
                                 <label htmlFor={`eu-staff-${u.id}`}>Staff ID</label>
                                 <input
                                   id={`eu-staff-${u.id}`}
@@ -631,7 +675,7 @@ export function UsersManager({
                                   onChange={(e) => setEditStaffId(e.target.value)}
                                 />
                               </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
+                              <div className="field">
                                 <label htmlFor={`eu-gender-${u.id}`}>Gender</label>
                                 <SelectMenu
                                   id={`eu-gender-${u.id}`}
@@ -646,9 +690,10 @@ export function UsersManager({
                                   ]}
                                 />
                               </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
+                              <div className="field">
                                 <label htmlFor={`eu-dept-${u.id}`}>
-                                  Unit / Department / Institute {u.role === "driver" ? "(required)" : ""}
+                                  <span>Department / Unit</span>
+                                  {u.role === "driver" && <span className="field-meta field-meta-required">Required</span>}
                                 </label>
                                 <SelectMenu
                                   id={`eu-dept-${u.id}`}
@@ -670,7 +715,7 @@ export function UsersManager({
                                   ]}
                                 />
                               </div>
-                              <div className="field" style={{ marginBottom: 0 }}>
+                              <div className="field">
                                 <label htmlFor={`eu-status-${u.id}`}>Account Status</label>
                                 <SelectMenu
                                   id={`eu-status-${u.id}`}
@@ -686,7 +731,7 @@ export function UsersManager({
 
                               {u.role === "driver" && (
                                 <>
-                                  <div className="field" style={{ marginBottom: 0 }}>
+                                  <div className="field">
                                     <label htmlFor={`eu-lic-${u.id}`}>License Number</label>
                                     <input
                                       id={`eu-lic-${u.id}`}
@@ -694,7 +739,7 @@ export function UsersManager({
                                       onChange={(e) => setEditLicNumber(e.target.value)}
                                     />
                                   </div>
-                                  <div className="field" style={{ marginBottom: 0 }}>
+                                  <div className="field">
                                     <label htmlFor={`eu-lic-class-${u.id}`}>License Class</label>
                                     <input
                                       id={`eu-lic-class-${u.id}`}
@@ -702,7 +747,7 @@ export function UsersManager({
                                       onChange={(e) => setEditLicClass(e.target.value)}
                                     />
                                   </div>
-                                  <div className="field" style={{ marginBottom: 0 }}>
+                                  <div className="field">
                                     <label htmlFor={`eu-lic-exp-${u.id}`}>License Expiry</label>
                                     <DatePicker
                                       id={`eu-lic-exp-${u.id}`}

@@ -2,9 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { query, syncFleetUser } from "@/lib/db";
+import { getFullUserProfile } from "@/lib/user-profile";
 import { formatRoleLabel } from "@/lib/auth/roles";
 import { BrandHeader } from "@/components/uhas-brand";
 import { AccountMenu } from "@/components/account-menu";
+import { UserProfileCard } from "@/components/user-profile-card";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,8 @@ export default async function DashboardPage() {
 
   const fleetUser = await syncFleetUser(session.user);
 
-  const [countsRes, locationsRes, departmentsRes] = await Promise.all([
+  const [fullProfile, countsRes, locationsRes, departmentsRes] = await Promise.all([
+    getFullUserProfile(fleetUser.id),
     query<{
       vehicles: string;
       drivers: string;
@@ -65,46 +68,51 @@ export default async function DashboardPage() {
 
       <main className="container">
         <section className="instrument-card">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
-            <div>
-              <span className="badge badge-dark">{roleLabel}</span>
-              <h1 style={{ margin: "12px 0 6px", fontSize: "clamp(1.5rem, 3vw, 2rem)", letterSpacing: "-0.03em" }}>
-                Welcome, {fleetUser.full_name}
-              </h1>
-              <p className="muted" style={{ margin: 0 }}>
-                {session.user.email}
-              </p>
-            </div>
-
-            <div className="row">
-              <Link className="btn btn-hero-gold" href="/driver">
-                Open daily activity log
-              </Link>
-              <Link className="btn btn-hero-ghost" href="/driver/expenses">
-                Log vehicle expense
-              </Link>
-              <Link className="btn btn-hero-ghost" href="/driver/fuel">
-                Log fuel
-              </Link>
-              {(fleetUser.role === "supervisory_admin" ||
-                fleetUser.role === "it_admin" ||
-                fleetUser.role === "fleet_officer") && (
-                <Link className="btn btn-hero-ghost" href="/admin/users">
-                  Assign accounts
+          {fullProfile ? (
+            <div style={{ display: "grid", gap: 18 }}>
+              <UserProfileCard profile={fullProfile} variant="full" tone="dark" showEditLink />
+              <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
+                <Link className="btn btn-hero-gold" href="/driver">
+                  Open daily activity log
                 </Link>
-              )}
-              {fleetUser.role !== "driver" && (
-                <>
-                  <Link className="btn btn-hero-ghost" href="/admin/tracking">
-                    Map tracking
+                <Link className="btn btn-hero-ghost" href="/driver/expenses">
+                  Log vehicle expense
+                </Link>
+                <Link className="btn btn-hero-ghost" href="/driver/fuel">
+                  Log fuel
+                </Link>
+                {(fleetUser.role === "supervisory_admin" ||
+                  fleetUser.role === "it_admin" ||
+                  fleetUser.role === "fleet_officer") && (
+                  <Link className="btn btn-hero-ghost" href="/admin/users">
+                    Assign accounts
                   </Link>
-                  <Link className="btn btn-hero-ghost" href="/admin/reports">
-                    View reports
-                  </Link>
-                </>
-              )}
+                )}
+                {fleetUser.role !== "driver" && (
+                  <>
+                    <Link className="btn btn-hero-ghost" href="/admin/tracking">
+                      Map tracking
+                    </Link>
+                    <Link className="btn btn-hero-ghost" href="/admin/reports">
+                      View reports
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
+              <div>
+                <span className="badge badge-dark">{roleLabel}</span>
+                <h1 style={{ margin: "12px 0 6px", fontSize: "clamp(1.5rem, 3vw, 2rem)", letterSpacing: "-0.03em" }}>
+                  Welcome, {fleetUser.full_name}
+                </h1>
+                <p className="muted" style={{ margin: 0 }}>
+                  {session.user.email}
+                </p>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="grid" aria-label="Fleet metrics">

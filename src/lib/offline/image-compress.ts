@@ -55,3 +55,64 @@ export async function compressImageFile(
     bitmap.close();
   }
 }
+
+/**
+ * Center-crops and compresses a face photo to standard 3:4 passport proportions (600x800 JPEG).
+ * Slight top-bias keeps the face framed naturally while stripping EXIF metadata.
+ */
+export async function compressPassportPhoto(
+  file: File,
+  options: { targetWidth?: number; targetHeight?: number; quality?: number } = {}
+): Promise<CompressedImageResult> {
+  const targetWidth = options.targetWidth ?? 600;
+  const targetHeight = options.targetHeight ?? 800;
+  const quality = options.quality ?? 0.82;
+  const targetRatio = targetWidth / targetHeight;
+
+  const bitmap = await createImageBitmap(file);
+  try {
+    const srcRatio = bitmap.width / bitmap.height;
+    let sx = 0;
+    let sy = 0;
+    let sw = bitmap.width;
+    let sh = bitmap.height;
+
+    if (srcRatio > targetRatio) {
+      sw = bitmap.height * targetRatio;
+      sx = (bitmap.width - sw) / 2;
+    } else if (srcRatio < targetRatio) {
+      sh = bitmap.width / targetRatio;
+      // Bias slightly upward so faces in full/half-body portraits stay centered in frame
+      sy = (bitmap.height - sh) * 0.22;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Canvas 2D context is unavailable.");
+    }
+    ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, targetWidth, targetHeight);
+
+    const mimeType = "image/jpeg";
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => (result ? resolve(result) : reject(new Error("Passport photo compression failed."))),
+        mimeType,
+        quality
+      );
+    });
+
+    return {
+      blob,
+      mimeType,
+      width: targetWidth,
+      height: targetHeight,
+      byteSize: blob.size,
+    };
+  } finally {
+    bitmap.close();
+  }
+}

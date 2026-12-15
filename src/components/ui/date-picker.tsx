@@ -192,11 +192,12 @@ export function DatePicker({
           aria-label={ariaLabel}
           style={{
             width: "100%",
+            minHeight: 44,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 10,
-            padding: "11px 13px",
+            padding: "10px 13px",
             paddingRight: !required && value ? 38 : 13,
             borderRadius: "var(--radius-control, 12px)",
             border: isOpen
@@ -205,7 +206,8 @@ export function DatePicker({
             background: disabled ? "var(--bg-surface-subtle, #f4f7f5)" : "var(--bg-surface, #ffffff)",
             color: selectedDate ? "var(--text-primary, #0e1b13)" : "var(--text-secondary, #5d6e64)",
             fontFamily: "var(--font-montserrat), system-ui, sans-serif",
-            fontSize: "0.94rem",
+            fontSize: "0.92rem",
+            lineHeight: 1.35,
             fontWeight: selectedDate ? 500 : 400,
             textAlign: "left",
             cursor: disabled ? "not-allowed" : "pointer",

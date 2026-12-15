@@ -4,9 +4,11 @@ import { auth } from "@/lib/auth/server";
 import { ADMIN_MANAGER_ROLES, ADMIN_VIEW_ROLES } from "@/lib/auth/rbac";
 import { formatRoleLabel } from "@/lib/auth/roles";
 import { syncFleetUser } from "@/lib/db";
+import { getFullUserProfile } from "@/lib/user-profile";
 import { BrandHeader } from "@/components/uhas-brand";
 import { AdminNav } from "@/components/admin-nav";
 import { AccountMenu } from "@/components/account-menu";
+import { UserProfileCard } from "@/components/user-profile-card";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const canAudit = ["fleet_officer", "it_admin", "supervisory_admin", "management_auditor"].includes(user.role);
   const canManageUsers = ADMIN_MANAGER_ROLES.includes(user.role);
+  const fullProfile = await getFullUserProfile(user.id);
 
   return (
     <>
@@ -54,16 +57,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
       <main className="container">
         <div style={{ marginBottom: 20 }}>
-          <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
-            <div>
-              <h1 style={{ margin: "0 0 4px", fontSize: "1.55rem", letterSpacing: "-0.03em" }}>
-                Fleet administration
-              </h1>
-              <p className="muted" style={{ margin: 0 }}>
-                Signed in as {user.full_name}
-              </p>
+          {fullProfile ? (
+            <UserProfileCard profile={fullProfile} variant="compact" />
+          ) : (
+            <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
+              <div>
+                <h1 style={{ margin: "0 0 4px", fontSize: "1.55rem", letterSpacing: "-0.03em" }}>
+                  Fleet administration
+                </h1>
+                <p className="muted" style={{ margin: 0 }}>
+                  Signed in as {user.full_name}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           <AdminNav canAudit={canAudit} canManageUsers={canManageUsers} />
         </div>

@@ -1,26 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera, Trash2 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { formatRoleLabel } from "@/lib/auth/roles";
+import { compressPassportPhoto } from "@/lib/offline/image-compress";
+import type { FullUserProfile } from "@/lib/user-profile";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { UserProfileCard } from "@/components/user-profile-card";
 
-export interface UserProfileData {
-  id: string;
-  staff_id: string | null;
-  phone_number: string | null;
-  email: string | null;
-  full_name: string;
-  gender: string | null;
-  role: string;
-  department_id: string | null;
-  department_name: string | null;
-  account_status: string;
-  license_number: string | null;
-  license_class: string | null;
-  license_expiry_date: string | null;
-}
+export type UserProfileData = FullUserProfile;
 
 export interface DepartmentOption {
   id: string;
@@ -38,6 +28,14 @@ export function ProfileManager({
   canEditDepartment: boolean;
 }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [profile, setProfile] = useState<UserProfileData>(initialProfile);
+  const [photoVersion, setPhotoVersion] = useState<number>(1);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoSuccess, setPhotoSuccess] = useState<string | null>(null);
+
   const [fullName, setFullName] = useState(initialProfile.full_name || "");
   const [phoneNumber, setPhoneNumber] = useState(initialProfile.phone_number || "");
   const [staffId, setStaffId] = useState(initialProfile.staff_id || "");
@@ -55,6 +53,92 @@ export function ProfileManager({
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+
+  async function handlePassportFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPhotoError(null);
+    setPhotoSuccess(null);
+
+    if (!file.type.startsWith("image/")) {
+      setPhotoError("Please select a valid JPEG, PNG, or WebP face photograph.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const compressed = await compressPassportPhoto(file);
+      const formData = new FormData();
+      formData.append("file", new File([compressed.blob], "passport.jpg", { type: compressed.mimeType }));
+      formData.append("purpose", "user_passport");
+
+      const uploadRes = await fetch("/api/v1/media/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) {
+        setPhotoError(uploadData.error || "Could not upload passport photo.");
+        return;
+      }
+
+      const saveRes = await fetch("/api/v1/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passport_photo_key: uploadData.object_key }),
+      });
+      const saveData = await saveRes.json();
+      if (!saveRes.ok) {
+        setPhotoError(saveData.error || "Could not save passport photo to profile.");
+        return;
+      }
+
+      if (saveData.profile) {
+        setProfile(saveData.profile);
+      } else {
+        setProfile((prev) => ({ ...prev, passport_photo_key: uploadData.object_key }));
+      }
+      setPhotoVersion((v) => v + 1);
+      setPhotoSuccess("Passport photo updated.");
+      router.refresh();
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "Could not process passport photo.");
+    } finally {
+      setUploadingPhoto(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
+  async function handleRemovePhoto() {
+    setPhotoError(null);
+    setPhotoSuccess(null);
+    setUploadingPhoto(true);
+    try {
+      const saveRes = await fetch("/api/v1/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passport_photo_key: null }),
+      });
+      const saveData = await saveRes.json();
+      if (!saveRes.ok) {
+        setPhotoError(saveData.error || "Could not remove passport photo.");
+        return;
+      }
+      if (saveData.profile) {
+        setProfile(saveData.profile);
+      } else {
+        setProfile((prev) => ({ ...prev, passport_photo_key: null }));
+      }
+      setPhotoVersion((v) => v + 1);
+      setPhotoSuccess("Passport photo removed.");
+      router.refresh();
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
 
   async function handleProfileSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -84,6 +168,9 @@ export function ProfileManager({
         return;
       }
 
+      if (data.profile) {
+        setProfile(data.profile);
+      }
       setProfileSuccess("Personal details updated.");
       router.refresh();
     } finally {
@@ -129,16 +216,75 @@ export function ProfileManager({
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      <UserProfileCard profile={profile} variant="full" showEditLink={false} photoVersion={photoVersion} />
+
+      <div className="card">
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <h2 style={{ margin: "0 0 4px" }}>Passport photograph</h2>
+            <p className="muted" style={{ margin: 0, fontSize: "0.86rem" }}>
+              Upload a clear, front-facing passport-size photo of your face. Images are automatically cropped to 3:4
+              passport proportions and stored privately.
+            </p>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handlePassportFileChange}
+              style={{ display: "none" }}
+            />
+            <button
+              type="button"
+              className="btn"
+              disabled={uploadingPhoto}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Camera size={16} />
+              <span>
+                {uploadingPhoto
+                  ? "Uploading photo..."
+                  : profile.passport_photo_key
+                    ? "Change passport photo"
+                    : "Upload passport photo"}
+              </span>
+            </button>
+            {profile.passport_photo_key && (
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={uploadingPhoto}
+                onClick={handleRemovePhoto}
+              >
+                <Trash2 size={15} />
+                <span>Remove</span>
+              </button>
+            )}
+          </div>
+        </div>
+        {photoError && (
+          <p className="error" style={{ marginTop: 10, marginBottom: 0 }}>
+            {photoError}
+          </p>
+        )}
+        {photoSuccess && (
+          <p style={{ color: "var(--uhas-emerald-600)", fontWeight: 600, marginTop: 10, marginBottom: 0 }}>
+            {photoSuccess}
+          </p>
+        )}
+      </div>
+
       <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
           <div>
             <h2 style={{ margin: "0 0 4px" }}>Personal details</h2>
             <p className="muted" style={{ margin: 0 }}>
-              Account role: <strong>{formatRoleLabel(initialProfile.role)}</strong> &middot; Status:{" "}
-              <strong>{initialProfile.account_status}</strong>
+              Account role: <strong>{formatRoleLabel(profile.role)}</strong> &middot; Status:{" "}
+              <strong>{profile.account_status}</strong>
             </p>
           </div>
-          <span className="badge">{formatRoleLabel(initialProfile.role)}</span>
+          <span className="badge">{formatRoleLabel(profile.role)}</span>
         </div>
 
         <form onSubmit={handleProfileSubmit}>
@@ -155,14 +301,13 @@ export function ProfileManager({
 
             <div className="field">
               <label htmlFor="p-email">Email Address</label>
-              <input id="p-email" value={initialProfile.email || ""} disabled />
+              <input id="p-email" value={profile.email || ""} disabled />
             </div>
 
             <div className="field">
               <label htmlFor="p-phone">Phone Number</label>
               <input
                 id="p-phone"
-                placeholder="0240000000"
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
               />
@@ -172,7 +317,6 @@ export function ProfileManager({
               <label htmlFor="p-staff">Staff ID</label>
               <input
                 id="p-staff"
-                placeholder="UHAS-STF-001"
                 value={staffId}
                 onChange={(e) => setStaffId(e.target.value)}
               />
@@ -210,15 +354,15 @@ export function ProfileManager({
                   ]}
                 />
               ) : (
-                <input id="p-dept" value={initialProfile.department_name || "Unassigned"} disabled />
+                <input id="p-dept" value={profile.department_name || "Unassigned"} disabled />
               )}
             </div>
           </div>
 
-          {initialProfile.license_number && (
+          {profile.license_number && (
             <p className="muted" style={{ marginTop: 4, marginBottom: 14, fontSize: "0.84rem" }}>
-              Driver License: <strong>{initialProfile.license_number}</strong> (Class {initialProfile.license_class},{" "}
-              expires {initialProfile.license_expiry_date})
+              Driver License: <strong>{profile.license_number}</strong> (Class {profile.license_class},{" "}
+              expires {profile.license_expiry_date})
             </p>
           )}
 
