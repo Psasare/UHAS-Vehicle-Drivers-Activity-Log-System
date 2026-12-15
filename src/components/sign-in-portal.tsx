@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { ADMIN_PORTAL_ROLES, formatRoleLabel } from "@/lib/auth/roles";
 import { PortalStyles } from "@/components/portal-styles";
+import { clearTabSessionMarker, markTabSessionActive } from "@/components/session-tab-guard";
 
 type PortalId = "driver" | "oversight" | "it_admin";
 
@@ -106,7 +107,6 @@ function parseQueryPortal(raw: string | null): PortalId | null {
 }
 
 export function SignInPortal() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const initialFromQuery = parseQueryPortal(searchParams.get("role"));
 
@@ -153,6 +153,7 @@ export function SignInPortal() {
       const bootRes = await fetch("/api/v1/driver/bootstrap", { cache: "no-store" });
       if (!bootRes.ok) {
         const bootErr = await bootRes.json().catch(() => null);
+        clearTabSessionMarker();
         await authClient.signOut().catch(() => {});
         setError(bootErr?.error || "Account is disabled or unavailable.");
         return;
@@ -162,6 +163,7 @@ export function SignInPortal() {
       const userRole: string = bootData?.driver?.role || "driver";
 
       if (activePortal.id === "it_admin" && userRole !== "it_admin") {
+        clearTabSessionMarker();
         await authClient.signOut().catch(() => {});
         setError(
           `This account is assigned as ${formatRoleLabel(userRole)}. Go back and choose your assigned portal.`
@@ -170,9 +172,20 @@ export function SignInPortal() {
       }
 
       if (activePortal.id === "oversight" && !ADMIN_PORTAL_ROLES.has(userRole)) {
+        clearTabSessionMarker();
         await authClient.signOut().catch(() => {});
         setError("This account is assigned as a Driver. Go back and select the Driver portal.");
         return;
+      }
+
+      const signedInAuthUserId: string | null =
+        (result.data as { user?: { id?: string } } | null)?.user?.id ||
+        bootData?.driver?.auth_user_id ||
+        (await authClient.getSession().catch(() => null))?.data?.user?.id ||
+        null;
+
+      if (signedInAuthUserId) {
+        markTabSessionActive(signedInAuthUserId);
       }
 
       let destination = "/driver";
@@ -182,8 +195,7 @@ export function SignInPortal() {
         destination = userRole === "fleet_officer" || userRole === "it_admin" ? "/admin/vehicles" : "/admin/reports";
       }
 
-      router.push(destination);
-      router.refresh();
+      window.location.assign(destination);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to sign in.");
     } finally {

@@ -69,6 +69,39 @@ async function safeAudit(input: Parameters<typeof recordAuditLog>[0]) {
   }
 }
 
+function toSessionOnlyCookies(response: Response): Response {
+  const headers = new Headers(response.headers);
+  const rawSetCookies =
+    typeof headers.getSetCookie === "function" ? headers.getSetCookie() : [];
+
+  if (rawSetCookies.length === 0) {
+    return response;
+  }
+
+  headers.delete("set-cookie");
+  for (const cookie of rawSetCookies) {
+    // Preserve explicit cookie deletion headers (e.g. Max-Age=0 or 1970 Expires on sign-out)
+    const isDeletion =
+      /;\s*max-age\s*=\s*-?0(?:;|$)/i.test(cookie) ||
+      /;\s*expires\s*=\s*thu,\s*01\s+jan\s+1970/i.test(cookie);
+    if (isDeletion) {
+      headers.append("set-cookie", cookie);
+      continue;
+    }
+
+    const sessionCookie = cookie
+      .replace(/;\s*max-age\s*=\s*[^;]+/gi, "")
+      .replace(/;\s*expires\s*=\s*[^;]+/gi, "");
+    headers.append("set-cookie", sessionCookie);
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export async function GET(request: Request, context: AuthRouteContext) {
   const { path } = await context.params;
   if (isSignUpBlocked(path)) {
@@ -82,7 +115,8 @@ export async function GET(request: Request, context: AuthRouteContext) {
     });
     return blockedResponse();
   }
-  return handlers.GET(request, context);
+  const response = await handlers.GET(request, context);
+  return toSessionOnlyCookies(response);
 }
 
 export async function POST(request: Request, context: AuthRouteContext) {
@@ -153,6 +187,7 @@ export async function POST(request: Request, context: AuthRouteContext) {
       });
     }
   } else if (isSignOut && response.ok) {
+    const signoutReason = request.headers.get("x-uhas-signout-reason")?.trim() || "user_sign_out";
     await safeAudit({
       actorId: preUser?.id ?? null,
       actorRole: preUser?.role ?? "anonymous",
@@ -162,6 +197,7 @@ export async function POST(request: Request, context: AuthRouteContext) {
       afterData: {
         email: preUser?.email ?? null,
         full_name: preUser?.full_name ?? null,
+        reason: signoutReason,
       },
       request,
     });
@@ -202,7 +238,7 @@ export async function POST(request: Request, context: AuthRouteContext) {
     });
   }
 
-  return response;
+  return toSessionOnlyCookies(response);
 }
 
 export async function PUT(request: Request, context: AuthRouteContext) {

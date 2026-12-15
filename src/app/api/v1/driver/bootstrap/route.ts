@@ -108,6 +108,7 @@ export async function GET() {
   return NextResponse.json({
     driver: {
       id: user.id,
+      auth_user_id: user.auth_user_id,
       full_name: user.full_name,
       email: user.email,
       role: user.role,
