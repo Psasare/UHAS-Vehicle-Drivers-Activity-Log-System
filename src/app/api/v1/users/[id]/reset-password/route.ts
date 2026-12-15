@@ -107,7 +107,14 @@ export async function POST(
         );
       }
 
-      const result = await auth.admin.setUserPassword({
+      const adminApi = auth.admin as {
+        setUserPassword: (input: {
+          userId: string;
+          newPassword: string;
+        }) => Promise<{ data?: unknown; error?: { message?: string } | null }>;
+      };
+
+      const result = await adminApi.setUserPassword({
         userId: target.auth_user_id,
         newPassword,
       });
@@ -145,7 +152,7 @@ export async function POST(
     });
   } catch (err) {
     if (err instanceof DomainError) {
-      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+      return NextResponse.json({ error: err.message }, { status: err.status });
     }
     throw err;
   }

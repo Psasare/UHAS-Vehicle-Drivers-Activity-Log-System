@@ -180,7 +180,7 @@ export async function POST(request: Request) {
       await rollbackNeonAuthUser(provisionedAuthUserId);
     }
     if (err instanceof DomainError) {
-      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+      return NextResponse.json({ error: err.message }, { status: err.status });
     }
     if (isPgUniqueViolation(err)) {
       return NextResponse.json(
