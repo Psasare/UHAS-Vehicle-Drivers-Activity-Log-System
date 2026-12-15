@@ -18,6 +18,7 @@ export interface DropdownMenuProps {
   children?: React.ReactNode;
   align?: "left" | "right";
   ariaLabel?: string;
+  disabled?: boolean;
 }
 
 interface MenuCoords {
@@ -34,6 +35,7 @@ export function DropdownMenu({
   children,
   align = "right",
   ariaLabel,
+  disabled = false,
 }: DropdownMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState<MenuCoords | null>(null);
@@ -59,6 +61,7 @@ export function DropdownMenu({
   }
 
   function toggleDropdown() {
+    if (disabled) return;
     if (isOpen) {
       setIsOpen(false);
       return;
@@ -112,6 +115,7 @@ export function DropdownMenu({
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         onClick={toggleDropdown}
         aria-haspopup="menu"
         aria-expanded={isOpen}
@@ -129,7 +133,8 @@ export function DropdownMenu({
           fontFamily: "var(--font-montserrat), system-ui, sans-serif",
           fontSize: "0.8rem",
           fontWeight: 600,
-          cursor: "pointer",
+          cursor: disabled ? "not-allowed" : "pointer",
+          opacity: disabled ? 0.55 : 1,
           backdropFilter: "blur(8px)",
           WebkitBackdropFilter: "blur(8px)",
           boxShadow: isOpen

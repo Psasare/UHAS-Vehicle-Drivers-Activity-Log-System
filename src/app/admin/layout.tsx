@@ -6,7 +6,7 @@ import { formatRoleLabel } from "@/lib/auth/roles";
 import { syncFleetUser } from "@/lib/db";
 import { BrandHeader } from "@/components/uhas-brand";
 import { AdminNav } from "@/components/admin-nav";
-import { SignOutButton } from "@/app/dashboard/sign-out-button";
+import { AccountMenu } from "@/components/account-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -47,16 +47,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         rightSlot={
           <>
             <span className="badge">{formatRoleLabel(user.role)}</span>
-            <Link className="btn btn-secondary" href="/profile">
-              My profile
-            </Link>
-            <Link className="btn btn-secondary" href="/driver">
-              Driver view
-            </Link>
-            <Link className="btn btn-secondary" href="/dashboard">
-              Dashboard
-            </Link>
-            <SignOutButton />
+            <AccountMenu label={user.full_name} role={user.role} />
           </>
         }
       />

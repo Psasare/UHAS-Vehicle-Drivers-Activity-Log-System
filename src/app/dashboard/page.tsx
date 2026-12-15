@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth/server";
 import { query, syncFleetUser } from "@/lib/db";
 import { formatRoleLabel } from "@/lib/auth/roles";
 import { BrandHeader } from "@/components/uhas-brand";
-import { SignOutButton } from "./sign-out-button";
+import { AccountMenu } from "@/components/account-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -57,18 +57,8 @@ export default async function DashboardPage() {
         subtitle="Operations Dashboard"
         rightSlot={
           <>
-            <Link className="btn btn-secondary" href="/profile">
-              My profile
-            </Link>
-            <Link className="btn btn-secondary" href="/driver">
-              Driver console
-            </Link>
-            {fleetUser.role !== "driver" && (
-              <Link className="btn" href="/admin/vehicles">
-                Fleet admin
-              </Link>
-            )}
-            <SignOutButton />
+            <span className="badge">{roleLabel}</span>
+            <AccountMenu label={fleetUser.full_name} role={fleetUser.role} />
           </>
         }
       />

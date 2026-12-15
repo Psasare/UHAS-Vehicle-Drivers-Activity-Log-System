@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
-import { ADMIN_MANAGER_ROLES, ADMIN_VIEW_ROLES } from "@/lib/auth/rbac";
+import { ADMIN_MANAGER_ROLES } from "@/lib/auth/rbac";
 import { formatRoleLabel } from "@/lib/auth/roles";
 import { query, syncFleetUser } from "@/lib/db";
 import { BrandHeader } from "@/components/uhas-brand";
-import { SignOutButton } from "@/app/dashboard/sign-out-button";
+import { AccountMenu } from "@/components/account-menu";
 import { ProfileManager, type DepartmentOption, type UserProfileData } from "./profile-manager";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +53,6 @@ export default async function ProfilePage() {
     redirect("/dashboard");
   }
 
-  const isAdminViewer = ADMIN_VIEW_ROLES.includes(user.role);
   const canEditDepartment = ADMIN_MANAGER_ROLES.includes(user.role);
 
   return (
@@ -65,15 +63,7 @@ export default async function ProfilePage() {
         rightSlot={
           <>
             <span className="badge">{formatRoleLabel(user.role)}</span>
-            {isAdminViewer && (
-              <Link className="btn btn-secondary" href="/admin/vehicles">
-                Fleet admin
-              </Link>
-            )}
-            <Link className="btn btn-secondary" href="/dashboard">
-              Dashboard
-            </Link>
-            <SignOutButton />
+            <AccountMenu label={user.full_name} role={user.role} />
           </>
         }
       />

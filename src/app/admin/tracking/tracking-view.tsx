@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { ExternalLink, MapPin } from "lucide-react";
+import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
 import { GoogleMapCanvas, type MapMarkerItem, type MapRouteLine } from "@/components/google-map-canvas";
 import {
   buildGoogleMapsPinUrl,
@@ -339,27 +341,30 @@ export function TrackingView({
                         </span>
                       </td>
                       <td>
-                        <div className="row" style={{ gap: 6 }}>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 9px", fontSize: "0.78rem" }}
-                            onClick={() => setSelectedTripId(t.id)}
-                          >
-                            {isSelected ? "Focused" : "View map"}
-                          </button>
-                          {mapsHref && (
-                            <a
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.78rem" }}
-                              href={mapsHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Google Maps
-                            </a>
-                          )}
-                        </div>
+                        <DropdownMenu
+                          ariaLabel={`Map actions for ${t.vehicle_registration}`}
+                          options={[
+                            {
+                              label: isSelected ? "Focused on map" : "Focus on map",
+                              Icon: <MapPin size={15} />,
+                              disabled: isSelected,
+                              onClick: () => setSelectedTripId(t.id),
+                            },
+                            ...(mapsHref
+                              ? ([
+                                  {
+                                    label: "Open in Google Maps",
+                                    Icon: <ExternalLink size={15} />,
+                                    onClick: () => {
+                                      window.open(mapsHref, "_blank", "noopener,noreferrer");
+                                    },
+                                  },
+                                ] satisfies DropdownMenuOption[])
+                              : []),
+                          ]}
+                        >
+                          Actions
+                        </DropdownMenu>
                       </td>
                     </tr>
                   );

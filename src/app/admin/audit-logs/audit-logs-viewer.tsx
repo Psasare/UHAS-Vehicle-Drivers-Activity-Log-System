@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { Copy, Eye, EyeOff, FileJson, FileSpreadsheet, History, UserSearch } from "lucide-react";
+import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
 import { formatRoleLabel, ROLE_LABELS, type RoleCode } from "@/lib/auth/roles";
 import type { AuditCategoryFilter, AuditLogRecord, AuditQueryResult } from "@/lib/audit-query";
 
@@ -425,12 +427,27 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
             >
               {loading ? "Refreshing..." : "Refresh"}
             </button>
-            <a className="btn btn-secondary" href={jsonExportHref}>
-              Export JSON
-            </a>
-            <a className="btn" href={csvExportHref}>
-              Export CSV
-            </a>
+            <DropdownMenu
+              ariaLabel="Export audit trail"
+              options={[
+                {
+                  label: "Export CSV",
+                  Icon: <FileSpreadsheet size={15} />,
+                  onClick: () => {
+                    window.location.assign(csvExportHref);
+                  },
+                },
+                {
+                  label: "Export JSON",
+                  Icon: <FileJson size={15} />,
+                  onClick: () => {
+                    window.location.assign(jsonExportHref);
+                  },
+                },
+              ]}
+            >
+              Export
+            </DropdownMenu>
           </div>
         </div>
 
@@ -657,17 +674,46 @@ export function AuditLogsViewer({ initialData }: { initialData: AuditQueryResult
                           {row.ip_address ? <code>{row.ip_address}</code> : <span className="muted">Local / Internal</span>}
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 10px", fontSize: "0.78rem" }}
-                            onClick={() => {
-                              setExpandedId(isExpanded ? null : row.id);
-                              setShowRawJson(false);
-                            }}
+                          <DropdownMenu
+                            ariaLabel={`Actions for audit event ${row.id}`}
+                            options={[
+                              {
+                                label: isExpanded ? "Hide details" : "Inspect diff",
+                                Icon: isExpanded ? <EyeOff size={15} /> : <Eye size={15} />,
+                                onClick: () => {
+                                  setExpandedId(isExpanded ? null : row.id);
+                                  setShowRawJson(false);
+                                },
+                              },
+                              ...(row.entity_id
+                                ? ([
+                                    {
+                                      label: "Record history",
+                                      Icon: <History size={15} />,
+                                      onClick: () => handleDrillEntity(row),
+                                    },
+                                    {
+                                      label: copiedId === row.entity_id ? "ID copied" : "Copy record ID",
+                                      Icon: <Copy size={15} />,
+                                      onClick: () => {
+                                        void handleCopyId(row.entity_id!);
+                                      },
+                                    },
+                                  ] satisfies DropdownMenuOption[])
+                                : []),
+                              ...(row.actor_id
+                                ? ([
+                                    {
+                                      label: "Actor activity",
+                                      Icon: <UserSearch size={15} />,
+                                      onClick: () => handleDrillActor(row),
+                                    },
+                                  ] satisfies DropdownMenuOption[])
+                                : []),
+                            ]}
                           >
-                            {isExpanded ? "Hide" : "Inspect"}
-                          </button>
+                            Actions
+                          </DropdownMenu>
                         </td>
                       </tr>
 

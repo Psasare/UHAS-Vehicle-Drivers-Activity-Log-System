@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CheckCircle2, Wrench, XCircle } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 export interface AdminFuelEntry {
   id: string;
@@ -146,33 +148,37 @@ export function FuelReviewManager({
                             value={notes[entry.id] || ""}
                             onChange={(e) => setNotes((prev) => ({ ...prev, [entry.id]: e.target.value }))}
                           />
-                          <div className="row" style={{ gap: 6 }}>
-                            <button
-                              className="btn"
-                              style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                              type="button"
+                          <div>
+                            <DropdownMenu
+                              ariaLabel={`Review actions for ${entry.vehicle_registration}`}
                               disabled={busyId === entry.id}
-                              onClick={() => handleReview(entry.id, "approved")}
+                              options={[
+                                {
+                                  label: "Approve entry",
+                                  Icon: <CheckCircle2 size={15} />,
+                                  onClick: () => {
+                                    void handleReview(entry.id, "approved");
+                                  },
+                                },
+                                {
+                                  label: "Request fix",
+                                  Icon: <Wrench size={15} />,
+                                  onClick: () => {
+                                    void handleReview(entry.id, "needs_correction");
+                                  },
+                                },
+                                {
+                                  label: "Reject entry",
+                                  Icon: <XCircle size={15} />,
+                                  tone: "danger",
+                                  onClick: () => {
+                                    void handleReview(entry.id, "rejected");
+                                  },
+                                },
+                              ]}
                             >
-                              Approve
-                            </button>
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                              type="button"
-                              disabled={busyId === entry.id}
-                              onClick={() => handleReview(entry.id, "needs_correction")}
-                            >
-                              Fix
-                            </button>
-                            <button
-                              className="btn btn-danger"
-                              type="button"
-                              disabled={busyId === entry.id}
-                              onClick={() => handleReview(entry.id, "rejected")}
-                            >
-                              Reject
-                            </button>
+                              {busyId === entry.id ? "Saving..." : "Review"}
+                            </DropdownMenu>
                           </div>
                         </div>
                       ) : (

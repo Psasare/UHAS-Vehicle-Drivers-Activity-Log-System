@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Ban, CheckCircle2, Eye } from "lucide-react";
+import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
 
 export interface AdminAnomalyItem {
   id: string;
@@ -136,37 +138,42 @@ export function AnomaliesManager({
                     </td>
                     {canManage && (
                       <td>
-                        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                          {a.status === "open" && (
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                              type="button"
-                              disabled={busyId === a.id}
-                              onClick={() => handleStatus(a.id, "acknowledged")}
-                            >
-                              Acknowledge
-                            </button>
-                          )}
-                          <button
-                            className="btn"
-                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                            type="button"
-                            disabled={busyId === a.id || a.status === "resolved"}
-                            onClick={() => handleStatus(a.id, "resolved")}
-                          >
-                            Resolve
-                          </button>
-                          <button
-                            className="btn btn-secondary"
-                            style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                            type="button"
-                            disabled={busyId === a.id || a.status === "dismissed"}
-                            onClick={() => handleStatus(a.id, "dismissed")}
-                          >
-                            Dismiss
-                          </button>
-                        </div>
+                        <DropdownMenu
+                          ariaLabel={`Actions for anomaly on ${a.vehicle_registration}`}
+                          disabled={busyId === a.id}
+                          options={[
+                            ...(a.status === "open"
+                              ? ([
+                                  {
+                                    label: "Acknowledge",
+                                    Icon: <Eye size={15} />,
+                                    onClick: () => {
+                                      void handleStatus(a.id, "acknowledged");
+                                    },
+                                  },
+                                ] satisfies DropdownMenuOption[])
+                              : []),
+                            {
+                              label: "Mark resolved",
+                              Icon: <CheckCircle2 size={15} />,
+                              disabled: a.status === "resolved",
+                              onClick: () => {
+                                void handleStatus(a.id, "resolved");
+                              },
+                            },
+                            {
+                              label: "Dismiss flag",
+                              Icon: <Ban size={15} />,
+                              tone: "danger",
+                              disabled: a.status === "dismissed",
+                              onClick: () => {
+                                void handleStatus(a.id, "dismissed");
+                              },
+                            },
+                          ]}
+                        >
+                          {busyId === a.id ? "Updating..." : "Actions"}
+                        </DropdownMenu>
                       </td>
                     )}
                   </tr>

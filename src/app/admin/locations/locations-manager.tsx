@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Crosshair, ExternalLink, Pencil, Power, Trash2 } from "lucide-react";
+import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
 import { GoogleMapCanvas, type MapMarkerItem } from "@/components/google-map-canvas";
 import {
   buildGoogleMapsPinUrl,
@@ -404,53 +406,53 @@ export function LocationsManager({
                       </span>
                     </td>
                     <td>
-                      <div className="row" style={{ gap: 6 }}>
-                        <button
-                          className="btn btn-secondary"
-                          style={{ padding: "5px 9px", fontSize: "0.78rem" }}
-                          type="button"
-                          onClick={() => setSelectedId(loc.id)}
-                        >
-                          Focus
-                        </button>
-                        <a
-                          className="btn btn-secondary"
-                          style={{ padding: "5px 9px", fontSize: "0.78rem" }}
-                          href={buildGoogleMapsPinUrl(loc.latitude, loc.longitude)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Maps
-                        </a>
-                        {canManage && (
-                          <>
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.78rem" }}
-                              type="button"
-                              onClick={() => startEdit(loc)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.78rem" }}
-                              type="button"
-                              onClick={() => handleToggle(loc)}
-                            >
-                              {loc.is_active ? "Disable" : "Enable"}
-                            </button>
-                            <button
-                              className="btn btn-secondary"
-                              style={{ padding: "5px 9px", fontSize: "0.78rem", color: "#B91C1C" }}
-                              type="button"
-                              onClick={() => handleArchive(loc)}
-                            >
-                              Remove
-                            </button>
-                          </>
-                        )}
-                      </div>
+                      <DropdownMenu
+                        ariaLabel={`Actions for ${loc.name}`}
+                        options={[
+                          {
+                            label: "Focus on map",
+                            Icon: <Crosshair size={15} />,
+                            onClick: () => setSelectedId(loc.id),
+                          },
+                          {
+                            label: "Open in Google Maps",
+                            Icon: <ExternalLink size={15} />,
+                            onClick: () => {
+                              window.open(
+                                buildGoogleMapsPinUrl(loc.latitude, loc.longitude),
+                                "_blank",
+                                "noopener,noreferrer"
+                              );
+                            },
+                          },
+                          ...(canManage
+                            ? ([
+                                {
+                                  label: "Edit point",
+                                  Icon: <Pencil size={15} />,
+                                  onClick: () => startEdit(loc),
+                                },
+                                {
+                                  label: loc.is_active ? "Disable point" : "Enable point",
+                                  Icon: <Power size={15} />,
+                                  onClick: () => {
+                                    void handleToggle(loc);
+                                  },
+                                },
+                                {
+                                  label: "Remove point",
+                                  Icon: <Trash2 size={15} />,
+                                  tone: "danger",
+                                  onClick: () => {
+                                    void handleArchive(loc);
+                                  },
+                                },
+                              ] satisfies DropdownMenuOption[])
+                            : []),
+                        ]}
+                      >
+                        Actions
+                      </DropdownMenu>
                     </td>
                   </tr>
                 ))}

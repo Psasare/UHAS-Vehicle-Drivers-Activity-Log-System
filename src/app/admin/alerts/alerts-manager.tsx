@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { CheckCheck } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 export interface AdminAlertItem {
   id: string;
@@ -109,14 +111,20 @@ export function AlertsManager({
                     {a.is_read ? (
                       <span className="muted">Read</span>
                     ) : (
-                      <button
-                        className="btn btn-secondary"
-                        style={{ padding: "5px 9px", fontSize: "0.8rem" }}
-                        type="button"
-                        onClick={() => handleMarkRead(a.id)}
+                      <DropdownMenu
+                        ariaLabel={`Actions for alert ${a.title}`}
+                        options={[
+                          {
+                            label: "Mark as read",
+                            Icon: <CheckCheck size={15} />,
+                            onClick: () => {
+                              void handleMarkRead(a.id);
+                            },
+                          },
+                        ]}
                       >
-                        Mark Read
-                      </button>
+                        Actions
+                      </DropdownMenu>
                     )}
                   </td>
                 </tr>

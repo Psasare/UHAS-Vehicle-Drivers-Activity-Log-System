@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { FileSpreadsheet, FileText } from "lucide-react";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import type { FleetReportData } from "@/lib/reports";
 
 export function ReportsViewer({
@@ -76,16 +78,31 @@ export function ReportsViewer({
             )}
           </div>
           {error && <p className="error">{error}</p>}
-          <div className="row">
+          <div className="row" style={{ gap: 10 }}>
             <button className="btn" type="submit" disabled={loading}>
               {loading ? "Generating..." : "Apply Filters"}
             </button>
-            <a className="btn btn-secondary" href={`/api/v1/reports/export?${buildQueryString("format=xlsx")}`}>
-              Export Excel (.xlsx)
-            </a>
-            <a className="btn btn-secondary" href={`/api/v1/reports/export?${buildQueryString("format=pdf")}`}>
-              Export PDF (.pdf)
-            </a>
+            <DropdownMenu
+              ariaLabel="Export fleet report"
+              options={[
+                {
+                  label: "Export Excel (.xlsx)",
+                  Icon: <FileSpreadsheet size={15} />,
+                  onClick: () => {
+                    window.location.assign(`/api/v1/reports/export?${buildQueryString("format=xlsx")}`);
+                  },
+                },
+                {
+                  label: "Export PDF (.pdf)",
+                  Icon: <FileText size={15} />,
+                  onClick: () => {
+                    window.location.assign(`/api/v1/reports/export?${buildQueryString("format=pdf")}`);
+                  },
+                },
+              ]}
+            >
+              Export report
+            </DropdownMenu>
           </div>
         </form>
       </div>

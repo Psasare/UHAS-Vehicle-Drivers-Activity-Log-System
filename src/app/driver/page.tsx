@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { syncFleetUser } from "@/lib/db";
 import { BrandHeader } from "@/components/uhas-brand";
-import { SignOutButton } from "@/app/dashboard/sign-out-button";
+import { AccountMenu } from "@/components/account-menu";
 import { DriverConsole } from "./driver-console";
 
 export const dynamic = "force-dynamic";
@@ -21,20 +21,7 @@ export default async function DriverPage() {
       <BrandHeader
         href="/dashboard"
         subtitle={`Driver · ${user.full_name}`}
-        rightSlot={
-          <>
-            <Link className="btn btn-secondary" href="/profile">
-              My profile
-            </Link>
-            <Link className="btn btn-secondary" href="/driver/fuel">
-              Log fuel
-            </Link>
-            <Link className="btn btn-secondary" href="/dashboard">
-              Dashboard
-            </Link>
-            <SignOutButton />
-          </>
-        }
+        rightSlot={<AccountMenu label={user.full_name} role={user.role} />}
       />
 
       <main className="container-narrow">
