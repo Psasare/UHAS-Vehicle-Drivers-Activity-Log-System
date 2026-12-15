@@ -214,7 +214,7 @@ export function ProfileManager({
   }
 
   return (
-    <div style={{ display: "grid", gap: 20 }}>
+    <div className="profile-layout">
       <input
         ref={fileInputRef}
         type="file"
@@ -223,17 +223,20 @@ export function ProfileManager({
         style={{ display: "none" }}
       />
 
-      <UserProfileCard
-        profile={profile}
-        photoVersion={photoVersion}
-        uploadingPhoto={uploadingPhoto}
-        photoError={photoError}
-        photoSuccess={photoSuccess}
-        onTriggerPhotoUpload={() => fileInputRef.current?.click()}
-        onRemovePhoto={handleRemovePhoto}
-      />
+      <div className="profile-card-col">
+        <UserProfileCard
+          profile={profile}
+          photoVersion={photoVersion}
+          uploadingPhoto={uploadingPhoto}
+          photoError={photoError}
+          photoSuccess={photoSuccess}
+          onTriggerPhotoUpload={() => fileInputRef.current?.click()}
+          onRemovePhoto={handleRemovePhoto}
+        />
+      </div>
 
-      <div className="card">
+      <div className="profile-forms-col">
+        <div className="card">
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
           <div>
             <h2 style={{ margin: "0 0 4px" }}>Personal details</h2>
@@ -398,6 +401,7 @@ export function ProfileManager({
             {savingPassword ? "Updating password..." : "Update password"}
           </button>
         </form>
+      </div>
       </div>
     </div>
   );
