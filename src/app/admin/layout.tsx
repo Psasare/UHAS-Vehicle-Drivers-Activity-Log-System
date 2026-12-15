@@ -102,23 +102,22 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         }
       />
 
-      <main className="container">
-        <div style={{ marginBottom: 20 }}>
-          <div className="row" style={{ justifyContent: "space-between", marginBottom: 14 }}>
-            <div>
-              <h1 style={{ margin: "0 0 4px", fontSize: "1.55rem", letterSpacing: "-0.03em" }}>
-                Fleet administration
-              </h1>
-              <p className="muted" style={{ margin: 0 }}>
-                Signed in as {user.full_name}
-              </p>
-            </div>
+      <main className="admin-shell">
+        <div className="admin-shell-header">
+          <div>
+            <h1 style={{ margin: "0 0 4px", fontSize: "1.55rem", letterSpacing: "-0.03em" }}>
+              Fleet administration
+            </h1>
+            <p className="muted" style={{ margin: 0 }}>
+              Signed in as {user.full_name}
+            </p>
           </div>
-
-          <AdminNav canAudit={canAudit} canManageUsers={canManageUsers} badges={badges} />
         </div>
 
-        {children}
+        <div className="admin-shell-body">
+          <AdminNav canAudit={canAudit} canManageUsers={canManageUsers} badges={badges} />
+          <div className="admin-shell-content">{children}</div>
+        </div>
       </main>
     </>
   );

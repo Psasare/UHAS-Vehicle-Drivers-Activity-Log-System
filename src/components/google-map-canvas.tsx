@@ -388,7 +388,7 @@ export function GoogleMapCanvas({
           justifyContent: "space-between",
           padding: "10px 14px",
           borderBottom: "1px solid var(--border)",
-          background: "var(--surface-soft)",
+          background: "var(--bg-surface-subtle)",
           gap: 10,
         }}
       >

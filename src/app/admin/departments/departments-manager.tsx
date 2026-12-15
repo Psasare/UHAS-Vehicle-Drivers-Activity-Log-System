@@ -12,6 +12,9 @@ export interface DepartmentItem {
   name: string;
   org_type: string;
   code: string | null;
+  drivers_count?: number;
+  users_count?: number;
+  vehicles_count?: number;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -31,6 +34,7 @@ export function DepartmentsManager({
   const router = useRouter();
   const [departments, setDepartments] = useState(initialDepartments);
   const [filter, setFilter] = useState<"all" | "department" | "unit" | "directorate" | "institute">("all");
+  const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -39,6 +43,8 @@ export function DepartmentsManager({
   const [editOrgType, setEditOrgType] = useState("department");
   const [editCode, setEditCode] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
 
   async function refreshDepartments() {
     const res = await fetch("/api/v1/departments");
@@ -87,20 +93,32 @@ export function DepartmentsManager({
     }
   }
 
-  async function handleArchive(id: string) {
+  async function handleArchive(id: string, name: string) {
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/v1/departments/${id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const data = await res.json();
-      setError(data.error || "Could not archive entry.");
-      return;
+    setArchivingId(id);
+    try {
+      const res = await fetch(`/api/v1/departments/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error || "Could not archive entry.");
+        return;
+      }
+      if (editingId === id) setEditingId(null);
+      setConfirmArchiveId(null);
+      setNotice(`Archived "${name}".`);
+      await refreshDepartments();
+    } finally {
+      setArchivingId(null);
     }
-    if (editingId === id) setEditingId(null);
-    await refreshDepartments();
   }
 
-  const visible = filter === "all" ? departments : departments.filter((d) => d.org_type === filter);
+  const visible = departments.filter((d) => {
+    if (filter !== "all" && d.org_type !== filter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [d.name, d.org_type, d.code].filter(Boolean).some((v) => String(v).toLowerCase().includes(q));
+  });
 
   return (
     <div className="card">
@@ -120,25 +138,34 @@ export function DepartmentsManager({
         )}
       </div>
 
-      <div className="row" style={{ gap: 6, marginBottom: 14 }}>
-        {(
-          [
-            ["all", `All (${departments.length})`],
-            ["department", `Departments (${departments.filter((d) => d.org_type === "department").length})`],
-            ["unit", `Units (${departments.filter((d) => d.org_type === "unit").length})`],
-            ["directorate", `Directorates (${departments.filter((d) => d.org_type === "directorate").length})`],
-            ["institute", `Institutes (${departments.filter((d) => d.org_type === "institute").length})`],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`nav-pill ${filter === key ? "nav-pill-active" : ""}`}
-            onClick={() => setFilter(key)}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="filter-bar">
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {(
+            [
+              ["all", `All (${departments.length})`],
+              ["department", `Departments (${departments.filter((d) => d.org_type === "department").length})`],
+              ["unit", `Units (${departments.filter((d) => d.org_type === "unit").length})`],
+              ["directorate", `Directorates (${departments.filter((d) => d.org_type === "directorate").length})`],
+              ["institute", `Institutes (${departments.filter((d) => d.org_type === "institute").length})`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`nav-pill ${filter === key ? "nav-pill-active" : ""}`}
+              onClick={() => setFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          className="search-input"
+          placeholder="Search name or code..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
       </div>
 
       {error && <p className="error">{error}</p>}
@@ -163,6 +190,7 @@ export function DepartmentsManager({
                 <th>Name</th>
                 <th>Category</th>
                 <th>Code</th>
+                <th>Assigned</th>
                 {canManage && <th>Action</th>}
               </tr>
             </thead>
@@ -177,6 +205,15 @@ export function DepartmentsManager({
                       <span className="badge">{TYPE_LABELS[d.org_type] || d.org_type}</span>
                     </td>
                     <td>{d.code ? <code>{d.code}</code> : <span className="muted">None</span>}</td>
+                    <td className="num" style={{ fontSize: "0.82rem" }}>
+                      {d.drivers_count ?? 0} driver{(d.drivers_count ?? 0) === 1 ? "" : "s"} &middot;{" "}
+                      {d.vehicles_count ?? 0} vehicle{(d.vehicles_count ?? 0) === 1 ? "" : "s"}
+                      {(d.users_count ?? 0) > (d.drivers_count ?? 0) && (
+                        <div className="muted" style={{ fontSize: "0.75rem" }}>
+                          {d.users_count} total staff
+                        </div>
+                      )}
+                    </td>
                     {canManage && (
                       <td>
                         <DropdownMenu
@@ -185,14 +222,20 @@ export function DepartmentsManager({
                             {
                               label: editingId === d.id ? "Close editor" : "Edit unit",
                               Icon: editingId === d.id ? <X size={15} /> : <Pencil size={15} />,
-                              onClick: () => (editingId === d.id ? setEditingId(null) : startEdit(d)),
+                              onClick: () => {
+                                setConfirmArchiveId(null);
+                                if (editingId === d.id) setEditingId(null);
+                                else startEdit(d);
+                              },
                             },
                             {
                               label: "Archive unit",
                               Icon: <Archive size={15} />,
                               tone: "danger",
                               onClick: () => {
-                                void handleArchive(d.id);
+                                setEditingId(null);
+                                setError(null);
+                                setConfirmArchiveId(d.id);
                               },
                             },
                           ]}
@@ -204,7 +247,7 @@ export function DepartmentsManager({
                   </tr>
                   {editingId === d.id && (
                     <tr>
-                      <td colSpan={4} style={{ background: "#f7faf8", padding: "14px 16px" }}>
+                      <td colSpan={canManage ? 5 : 4} style={{ background: "#f7faf8", padding: "14px 16px" }}>
                         <form onSubmit={handleSaveEdit}>
                           <div className="form-grid" style={{ marginBottom: 10 }}>
                             <div className="field" style={{ marginBottom: 0 }}>
@@ -252,6 +295,36 @@ export function DepartmentsManager({
                             </button>
                           </div>
                         </form>
+                      </td>
+                    </tr>
+                  )}
+                  {canManage && confirmArchiveId === d.id && (
+                    <tr>
+                      <td colSpan={5} style={{ background: "#fef2f2", padding: "14px 18px" }}>
+                        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                          <div style={{ fontSize: "0.86rem", color: "#991b1b" }}>
+                            <strong>Archive &ldquo;{d.name}&rdquo;?</strong> Archived units are hidden from driver and
+                            vehicle assignment lists. Units with active staff or vehicles must be reassigned first.
+                          </div>
+                          <div className="row" style={{ gap: 8 }}>
+                            <button
+                              type="button"
+                              className="btn btn-danger"
+                              disabled={archivingId === d.id}
+                              onClick={() => void handleArchive(d.id, d.name)}
+                            >
+                              {archivingId === d.id ? "Archiving..." : "Confirm archive"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              disabled={archivingId === d.id}
+                              onClick={() => setConfirmArchiveId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   )}

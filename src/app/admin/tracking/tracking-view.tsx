@@ -49,14 +49,22 @@ function getTripGoogleMapsHref(trip: TrackedTripRow): string | null {
 export function TrackingView({
   initialLocations,
   initialTrips,
+  initialSelectedTripId = null,
 }: {
   initialLocations: TrackingLocationItem[];
   initialTrips: TrackedTripRow[];
+  initialSelectedTripId?: string | null;
 }) {
   const [locations, setLocations] = useState(initialLocations);
   const [trips, setTrips] = useState(initialTrips);
   const [statusFilter, setStatusFilter] = useState<"all" | "in_progress" | "completed">("all");
-  const [selectedTripId, setSelectedTripId] = useState<string | null>(initialTrips[0]?.id ?? null);
+  const [search, setSearch] = useState("");
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(() => {
+    if (initialSelectedTripId && initialTrips.some((t) => t.id === initialSelectedTripId)) {
+      return initialSelectedTripId;
+    }
+    return initialTrips[0]?.id ?? null;
+  });
   const [showCampusPins, setShowCampusPins] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -171,6 +179,23 @@ export function TrackingView({
   }, [locations, selectedTripPoints]);
 
   const inProgressCount = trips.filter((t) => t.status === "in_progress").length;
+
+  const visibleTrips = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return trips;
+    return trips.filter((t) =>
+      [
+        t.vehicle_registration,
+        t.driver_name,
+        t.department_name,
+        t.purpose,
+        t.start_place_name,
+        t.end_place_name,
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [trips, search]);
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
@@ -289,11 +314,21 @@ export function TrackingView({
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Tracked Trips &amp; GPS Checkpoints ({trips.length})</h2>
-        {trips.length === 0 ? (
+        <div className="filter-bar">
+          <h2 style={{ margin: 0 }}>Tracked Trips &amp; GPS Checkpoints ({visibleTrips.length})</h2>
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search plate, driver, unit, or route..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        {visibleTrips.length === 0 ? (
           <p className="muted" style={{ marginBottom: 0 }}>
-            No trips recorded yet. When drivers start or end duties from the Driver Console, their checkpoints and GPS
-            breadcrumbs will appear here on Google Maps.
+            {trips.length === 0
+              ? "No trips recorded yet. When drivers start or end duties from the Driver Console, their checkpoints and GPS breadcrumbs will appear here on Google Maps."
+              : "No tracked trips match your search."}
           </p>
         ) : (
           <div className="table-wrap">
@@ -309,11 +344,11 @@ export function TrackingView({
                 </tr>
               </thead>
               <tbody>
-                {trips.map((t) => {
+                {visibleTrips.map((t) => {
                   const mapsHref = getTripGoogleMapsHref(t);
                   const isSelected = t.id === selectedTripId;
                   return (
-                    <tr key={t.id} style={isSelected ? { background: "var(--surface-soft)" } : undefined}>
+                    <tr key={t.id} style={isSelected ? { background: "var(--bg-surface-subtle)" } : undefined}>
                       <td>
                         <strong>{t.vehicle_registration}</strong>
                         <div className="muted" style={{ fontSize: "0.82rem" }}>

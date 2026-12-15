@@ -2,6 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  Building2,
+  Car,
+  FileSearch,
+  Fuel,
+  LayoutDashboard,
+  MapPin,
+  Navigation,
+  UserCheck,
+  Users,
+  Wrench,
+} from "lucide-react";
 
 export interface AdminNavBadges {
   openShifts?: number;
@@ -14,8 +30,14 @@ export interface AdminNavBadges {
 interface NavItem {
   href: string;
   label: string;
+  icon: React.ReactNode;
   exact?: boolean;
   count?: number;
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
 }
 
 export function AdminNav({
@@ -28,49 +50,132 @@ export function AdminNav({
   badges?: AdminNavBadges;
 }) {
   const pathname = usePathname();
-  const items: NavItem[] = [
-    { href: "/admin", label: "Overview", exact: true },
-    ...(canManageUsers ? [{ href: "/admin/users", label: "Users" }] : []),
-    { href: "/admin/vehicles", label: "Vehicles" },
-    { href: "/admin/drivers", label: "Drivers" },
-    { href: "/admin/activities", label: "Daily Activities", count: badges.openShifts },
-    { href: "/admin/tracking", label: "Map Tracking" },
-    { href: "/admin/fuel", label: "Fuel Approvals", count: badges.pendingFuel },
-    { href: "/admin/maintenance", label: "Expenses & Maintenance", count: badges.pendingMaintenance },
-    { href: "/admin/anomalies", label: "Anomalies", count: badges.openAnomalies },
-    { href: "/admin/alerts", label: "Alerts", count: badges.unreadAlerts },
-    { href: "/admin/reports", label: "Reports" },
-    { href: "/admin/locations", label: "Campus Points" },
-    { href: "/admin/departments", label: "Departments" },
-    ...(canAudit ? [{ href: "/admin/audit-logs", label: "Audit Logs" }] : []),
+
+  const groups: NavGroup[] = [
+    {
+      title: "Operations",
+      items: [
+        { href: "/admin", label: "Overview", icon: <LayoutDashboard size={16} />, exact: true },
+        {
+          href: "/admin/activities",
+          label: "Daily Activities",
+          icon: <Activity size={16} />,
+          count: badges.openShifts,
+        },
+        { href: "/admin/tracking", label: "Map Tracking", icon: <Navigation size={16} /> },
+        { href: "/admin/vehicles", label: "Vehicles", icon: <Car size={16} /> },
+        { href: "/admin/drivers", label: "Drivers", icon: <UserCheck size={16} /> },
+      ],
+    },
+    {
+      title: "Approvals & Oversight",
+      items: [
+        {
+          href: "/admin/fuel",
+          label: "Fuel Approvals",
+          icon: <Fuel size={16} />,
+          count: badges.pendingFuel,
+        },
+        {
+          href: "/admin/maintenance",
+          label: "Expenses & Repairs",
+          icon: <Wrench size={16} />,
+          count: badges.pendingMaintenance,
+        },
+        {
+          href: "/admin/anomalies",
+          label: "Anomalies",
+          icon: <AlertTriangle size={16} />,
+          count: badges.openAnomalies,
+        },
+        {
+          href: "/admin/alerts",
+          label: "Alert Center",
+          icon: <Bell size={16} />,
+          count: badges.unreadAlerts,
+        },
+        { href: "/admin/reports", label: "Reports", icon: <BarChart3 size={16} /> },
+      ],
+    },
+    {
+      title: "Directory & Setup",
+      items: [
+        ...(canManageUsers ? [{ href: "/admin/users", label: "User Accounts", icon: <Users size={16} /> }] : []),
+        { href: "/admin/locations", label: "Campus Points", icon: <MapPin size={16} /> },
+        { href: "/admin/departments", label: "Departments", icon: <Building2 size={16} /> },
+        ...(canAudit ? [{ href: "/admin/audit-logs", label: "Audit Logs", icon: <FileSearch size={16} /> }] : []),
+      ],
+    },
   ];
 
+  const allItems = groups.flatMap((g) => g.items);
+
   return (
-    <nav className="nav-rail" aria-label="Fleet administration sections">
-      {items.map((item) => {
-        const isActive = item.exact
-          ? pathname === item.href
-          : pathname === item.href || pathname.startsWith(`${item.href}/`);
-        const showCount = typeof item.count === "number" && item.count > 0;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`nav-pill ${isActive ? "nav-pill-active" : ""}`}
-            aria-current={isActive ? "page" : undefined}
-          >
-            <span>{item.label}</span>
-            {showCount && (
-              <span
-                className={`nav-pill-count ${isActive ? "nav-pill-count-active" : ""}`}
-                aria-label={`${item.count} pending`}
-              >
-                {item.count! > 99 ? "99+" : item.count}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <aside className="admin-sidebar" aria-label="Fleet administration navigation">
+        {groups.map((group) => (
+          <div key={group.title} className="admin-nav-group">
+            <div className="admin-nav-group-title">{group.title}</div>
+            <div className="admin-nav-group-list">
+              {group.items.map((item) => {
+                const isActive = item.exact
+                  ? pathname === item.href
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const showCount = typeof item.count === "number" && item.count > 0;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`admin-side-link ${isActive ? "admin-side-link-active" : ""}`}
+                    aria-current={isActive ? "page" : undefined}
+                  >
+                    <span className="admin-side-link-main">
+                      {item.icon}
+                      <span>{item.label}</span>
+                    </span>
+                    {showCount && (
+                      <span
+                        className={`nav-pill-count ${isActive ? "nav-pill-count-active" : ""}`}
+                        aria-label={`${item.count} pending`}
+                      >
+                        {item.count! > 99 ? "99+" : item.count}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </aside>
+
+      <nav className="admin-mobile-rail" aria-label="Fleet administration sections">
+        {allItems.map((item) => {
+          const isActive = item.exact
+            ? pathname === item.href
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const showCount = typeof item.count === "number" && item.count > 0;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`nav-pill ${isActive ? "nav-pill-active" : ""}`}
+              style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <span>{item.label}</span>
+              {showCount && (
+                <span
+                  className={`nav-pill-count ${isActive ? "nav-pill-count-active" : ""}`}
+                  aria-label={`${item.count} pending`}
+                >
+                  {item.count! > 99 ? "99+" : item.count}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }

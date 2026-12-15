@@ -1,13 +1,21 @@
 import { auth } from "@/lib/auth/server";
 import { query, syncFleetUser } from "@/lib/db";
+import { isUuid } from "@/lib/validation";
 import type { TrackedTripBreadcrumb, TrackedTripRow } from "@/app/api/v1/tracking/route";
 import { TrackingView, type TrackingLocationItem } from "./tracking-view";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminTrackingPage() {
+export default async function AdminTrackingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ trip?: string }>;
+}) {
   const { data: session } = await auth.getSession();
   const user = await syncFleetUser(session!.user);
+  const resolvedSearchParams = await searchParams;
+  const requestedTripId =
+    resolvedSearchParams.trip && isUuid(resolvedSearchParams.trip) ? resolvedSearchParams.trip : null;
 
   const params: unknown[] = [];
   const clauses = ["t.archived_at IS NULL"];
@@ -17,6 +25,12 @@ export default async function AdminTrackingPage() {
     }
     params.push(user.department_id);
     clauses.push(`t.department_id_snapshot = $${params.length}`);
+  }
+
+  let orderPrefix = "(t.status = 'in_progress') DESC,";
+  if (requestedTripId) {
+    params.push(requestedTripId);
+    orderPrefix = `(t.id = $${params.length}::uuid) DESC, ${orderPrefix}`;
   }
 
   const [locationsRes, tripsRes] = await Promise.all([
@@ -57,7 +71,7 @@ export default async function AdminTrackingPage() {
        JOIN public.users u ON u.id = t.driver_id
        JOIN public.departments d ON d.id = t.department_id_snapshot
        WHERE ${clauses.join(" AND ")}
-       ORDER BY (t.status = 'in_progress') DESC, t.client_started_at DESC
+       ORDER BY ${orderPrefix} t.client_started_at DESC
        LIMIT 40`,
       params
     ),
@@ -101,5 +115,11 @@ export default async function AdminTrackingPage() {
     breadcrumbs: breadcrumbsByTrip.get(t.id) ?? [],
   }));
 
-  return <TrackingView initialLocations={locationsRes.rows} initialTrips={trips} />;
+  return (
+    <TrackingView
+      initialLocations={locationsRes.rows}
+      initialTrips={trips}
+      initialSelectedTripId={requestedTripId}
+    />
+  );
 }

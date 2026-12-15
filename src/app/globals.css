@@ -2330,3 +2330,123 @@ code {
   border-radius: 14px;
   background: #f4f6f5;
 }
+
+/* Grouped Admin Desktop Sidebar + Compact Mobile Rail */
+.admin-shell {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 24px 20px 72px;
+}
+
+.admin-shell-header {
+  margin-bottom: 18px;
+}
+
+.admin-shell-body {
+  display: grid;
+  grid-template-columns: 246px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-shell-content {
+  min-width: 0;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 86px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  padding: 16px 12px;
+  box-shadow: var(--shadow-sheet);
+  display: grid;
+  gap: 16px;
+}
+
+.admin-nav-group {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-nav-group + .admin-nav-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.admin-nav-group-title {
+  padding: 0 10px 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.admin-nav-group-list {
+  display: grid;
+  gap: 3px;
+}
+
+.admin-side-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--uhas-ink-700);
+  text-decoration: none;
+  transition: background-color 160ms var(--ease-apple), color 160ms var(--ease-apple);
+}
+
+.admin-side-link:hover {
+  background: var(--uhas-leaf-50);
+  color: var(--uhas-forest-900);
+}
+
+.admin-side-link-active {
+  background: var(--uhas-forest-900);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(2, 60, 20, 0.18);
+}
+
+.admin-side-link-active:hover {
+  background: var(--uhas-forest-800);
+  color: #ffffff;
+}
+
+.admin-side-link-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.admin-mobile-rail {
+  display: none;
+}
+
+@media (max-width: 1040px) {
+  .admin-shell {
+    padding: 18px 14px 64px;
+  }
+  .admin-shell-body {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .admin-sidebar {
+    display: none;
+  }
+  .admin-mobile-rail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+  }
+}

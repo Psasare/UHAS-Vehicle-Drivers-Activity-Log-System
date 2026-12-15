@@ -103,6 +103,8 @@ export function VehiclesManager({
   const [editInsuranceExpiry, setEditInsuranceExpiry] = useState("");
   const [editRoadworthinessExpiry, setEditRoadworthinessExpiry] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmArchiveId, setConfirmArchiveId] = useState<string | null>(null);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
 
   async function refreshVehicles() {
     const res = await fetch("/api/v1/vehicles");
@@ -230,14 +232,21 @@ export function VehiclesManager({
   async function handleArchive(id: string, reg: string) {
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/v1/vehicles/${id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || `Could not archive ${reg}.`);
-      return;
+    setArchivingId(id);
+    try {
+      const res = await fetch(`/api/v1/vehicles/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || `Could not archive ${reg}.`);
+        return;
+      }
+      if (editingId === id) setEditingId(null);
+      setConfirmArchiveId(null);
+      setNotice(`Archived vehicle ${reg}.`);
+      await refreshVehicles();
+    } finally {
+      setArchivingId(null);
     }
-    if (editingId === id) setEditingId(null);
-    await refreshVehicles();
   }
 
   return (
@@ -619,14 +628,20 @@ export function VehiclesManager({
                                       {
                                         label: editingId === v.id ? "Close editor" : "Edit vehicle",
                                         Icon: editingId === v.id ? <X size={15} /> : <Pencil size={15} />,
-                                        onClick: () => (editingId === v.id ? setEditingId(null) : startEdit(v)),
+                                        onClick: () => {
+                                          setConfirmArchiveId(null);
+                                          if (editingId === v.id) setEditingId(null);
+                                          else startEdit(v);
+                                        },
                                       },
                                       {
                                         label: "Archive vehicle",
                                         Icon: <Archive size={15} />,
                                         tone: "danger",
                                         onClick: () => {
-                                          void handleArchive(v.id, v.registration_number);
+                                          setEditingId(null);
+                                          setError(null);
+                                          setConfirmArchiveId(v.id);
                                         },
                                       },
                                     ]}
@@ -772,6 +787,36 @@ export function VehiclesManager({
                                       </button>
                                     </div>
                                   </form>
+                                </td>
+                              </tr>
+                            )}
+                            {canManage && confirmArchiveId === v.id && (
+                              <tr>
+                                <td colSpan={7} style={{ background: "#fef2f2", padding: "14px 18px" }}>
+                                  <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                                    <div style={{ fontSize: "0.86rem", color: "#991b1b" }}>
+                                      <strong>Archive vehicle {v.registration_number}?</strong> This unassigns any driver
+                                      and removes it from active fleet lists while preserving historical logs.
+                                    </div>
+                                    <div className="row" style={{ gap: 8 }}>
+                                      <button
+                                        type="button"
+                                        className="btn btn-danger"
+                                        disabled={archivingId === v.id}
+                                        onClick={() => void handleArchive(v.id, v.registration_number)}
+                                      >
+                                        {archivingId === v.id ? "Archiving..." : "Confirm archive"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        disabled={archivingId === v.id}
+                                        onClick={() => setConfirmArchiveId(null)}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </div>
                                 </td>
                               </tr>
                             )}

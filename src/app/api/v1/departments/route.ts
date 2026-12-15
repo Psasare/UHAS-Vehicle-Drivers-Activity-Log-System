@@ -34,10 +34,19 @@ export async function GET() {
   if (!authResult.ok) return authResult.response;
 
   const { rows } = await query(
-    `SELECT id, name, org_type, code, created_at, updated_at
-     FROM public.departments
-     WHERE archived_at IS NULL
-     ORDER BY org_type ASC, name ASC`
+    `SELECT
+       d.id,
+       d.name,
+       d.org_type,
+       d.code,
+       (SELECT COUNT(*)::int FROM public.users u WHERE u.department_id = d.id AND u.role = 'driver' AND u.archived_at IS NULL) AS drivers_count,
+       (SELECT COUNT(*)::int FROM public.users u WHERE u.department_id = d.id AND u.archived_at IS NULL) AS users_count,
+       (SELECT COUNT(*)::int FROM public.vehicles v WHERE v.assigned_department_id = d.id AND v.archived_at IS NULL) AS vehicles_count,
+       d.created_at,
+       d.updated_at
+     FROM public.departments d
+     WHERE d.archived_at IS NULL
+     ORDER BY d.org_type ASC, d.name ASC`
   );
 
   return NextResponse.json({ departments: rows });

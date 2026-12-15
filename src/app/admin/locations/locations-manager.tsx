@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Crosshair, ExternalLink, Pencil, Power, Trash2 } from "lucide-react";
 import { DropdownMenu, type DropdownMenuOption } from "@/components/ui/dropdown-menu";
@@ -50,6 +50,9 @@ export function LocationsManager({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(initialLocations[0]?.id ?? null);
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState("campus");
@@ -194,18 +197,24 @@ export function LocationsManager({
   async function handleArchive(loc: LocationItem) {
     setError(null);
     setNotice(null);
-    const res = await fetch(`/api/v1/locations/${loc.id}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      setError(data.error || "Could not remove location.");
-      return;
+    setRemovingId(loc.id);
+    try {
+      const res = await fetch(`/api/v1/locations/${loc.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error || "Could not remove location.");
+        return;
+      }
+      if (editingId === loc.id) resetForm();
+      if (selectedId === loc.id) setSelectedId(null);
+      setConfirmRemoveId(null);
+      setNotice(`Removed "${loc.name}" from active campus points.`);
+      await refreshLocations();
+    } finally {
+      setRemovingId(null);
     }
-    if (editingId === loc.id) resetForm();
-    if (selectedId === loc.id) setSelectedId(null);
-    setNotice(`Removed "${loc.name}" from active campus points.`);
-    await refreshLocations();
   }
 
   const pickerPoint = useMemo<LatLngPoint | null>(() => {
@@ -357,7 +366,7 @@ export function LocationsManager({
 
             {error && <p className="error">{error}</p>}
             {notice && (
-              <p className="muted" style={{ color: "var(--uhas-emerald)", fontWeight: 500, marginBottom: 12 }}>
+              <p className="muted" style={{ color: "var(--uhas-emerald-600)", fontWeight: 600, marginBottom: 12 }}>
                 {notice}
               </p>
             )}
@@ -370,99 +379,159 @@ export function LocationsManager({
       )}
 
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Configured UHAS Campus &amp; Duty Points ({locations.length})</h2>
-        {locations.length === 0 ? (
-          <p className="muted" style={{ marginBottom: 0 }}>
-            No campus points have been added yet. Use the Google Maps form above to define UHAS campuses, gates,
-            schools, clinics, workshops, and duty stops.
-          </p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>Coordinates</th>
-                  <th>Radius</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {locations.map((loc) => (
-                  <tr
-                    key={loc.id}
-                    style={loc.id === selectedId ? { background: "var(--surface-soft)" } : undefined}
-                  >
-                    <td>
-                      <strong>{loc.name}</strong>
-                    </td>
-                    <td>{CATEGORY_LABELS[loc.category] ?? loc.category}</td>
-                    <td>
-                      {loc.latitude.toFixed(5)}, {loc.longitude.toFixed(5)}
-                    </td>
-                    <td>{loc.radius_meters} m</td>
-                    <td>
-                      <span className={loc.is_active ? "badge" : "badge badge-muted"}>
-                        {loc.is_active ? "active" : "inactive"}
-                      </span>
-                    </td>
-                    <td>
-                      <DropdownMenu
-                        ariaLabel={`Actions for ${loc.name}`}
-                        options={[
-                          {
-                            label: "Focus on map",
-                            Icon: <Crosshair size={15} />,
-                            onClick: () => setSelectedId(loc.id),
-                          },
-                          {
-                            label: "Open in Google Maps",
-                            Icon: <ExternalLink size={15} />,
-                            onClick: () => {
-                              window.open(
-                                buildGoogleMapsPinUrl(loc.latitude, loc.longitude),
-                                "_blank",
-                                "noopener,noreferrer"
-                              );
-                            },
-                          },
-                          ...(canManage
-                            ? ([
-                                {
-                                  label: "Edit point",
-                                  Icon: <Pencil size={15} />,
-                                  onClick: () => startEdit(loc),
-                                },
-                                {
-                                  label: loc.is_active ? "Disable point" : "Enable point",
-                                  Icon: <Power size={15} />,
-                                  onClick: () => {
-                                    void handleToggle(loc);
+        {(() => {
+          const q = search.trim().toLowerCase();
+          const filteredLocations = q
+            ? locations.filter((loc) =>
+                [loc.name, loc.category, CATEGORY_LABELS[loc.category]]
+                  .filter(Boolean)
+                  .some((v) => String(v).toLowerCase().includes(q))
+              )
+            : locations;
+
+          return (
+            <>
+              <div className="filter-bar">
+                <h2 style={{ margin: 0 }}>Configured UHAS Campus &amp; Duty Points ({filteredLocations.length})</h2>
+                <input
+                  type="search"
+                  className="search-input"
+                  placeholder="Search campus point or category..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              {filteredLocations.length === 0 ? (
+                <p className="muted" style={{ marginBottom: 0 }}>
+                  {locations.length === 0
+                    ? "No campus points have been added yet. Use the Google Maps form above to define UHAS campuses, gates, schools, clinics, workshops, and duty stops."
+                    : "No campus points match your search."}
+                </p>
+              ) : (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Coordinates</th>
+                        <th>Radius</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredLocations.map((loc) => (
+                        <Fragment key={loc.id}>
+                          <tr
+                            style={loc.id === selectedId ? { background: "var(--bg-surface-subtle)" } : undefined}
+                          >
+                            <td>
+                              <strong>{loc.name}</strong>
+                            </td>
+                            <td>{CATEGORY_LABELS[loc.category] ?? loc.category}</td>
+                            <td className="num">
+                              {loc.latitude.toFixed(5)}, {loc.longitude.toFixed(5)}
+                            </td>
+                            <td className="num">{loc.radius_meters} m</td>
+                            <td>
+                              <span className={loc.is_active ? "badge" : "badge badge-muted"}>
+                                {loc.is_active ? "active" : "inactive"}
+                              </span>
+                            </td>
+                            <td>
+                              <DropdownMenu
+                                ariaLabel={`Actions for ${loc.name}`}
+                                options={[
+                                  {
+                                    label: "Focus on map",
+                                    Icon: <Crosshair size={15} />,
+                                    onClick: () => setSelectedId(loc.id),
                                   },
-                                },
-                                {
-                                  label: "Remove point",
-                                  Icon: <Trash2 size={15} />,
-                                  tone: "danger",
-                                  onClick: () => {
-                                    void handleArchive(loc);
+                                  {
+                                    label: "Open in Google Maps",
+                                    Icon: <ExternalLink size={15} />,
+                                    onClick: () => {
+                                      window.open(
+                                        buildGoogleMapsPinUrl(loc.latitude, loc.longitude),
+                                        "_blank",
+                                        "noopener,noreferrer"
+                                      );
+                                    },
                                   },
-                                },
-                              ] satisfies DropdownMenuOption[])
-                            : []),
-                        ]}
-                      >
-                        Actions
-                      </DropdownMenu>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                                  ...(canManage
+                                    ? ([
+                                        {
+                                          label: "Edit point",
+                                          Icon: <Pencil size={15} />,
+                                          onClick: () => {
+                                            setConfirmRemoveId(null);
+                                            startEdit(loc);
+                                          },
+                                        },
+                                        {
+                                          label: loc.is_active ? "Disable point" : "Enable point",
+                                          Icon: <Power size={15} />,
+                                          onClick: () => {
+                                            void handleToggle(loc);
+                                          },
+                                        },
+                                        {
+                                          label: "Remove point",
+                                          Icon: <Trash2 size={15} />,
+                                          tone: "danger",
+                                          onClick: () => {
+                                            setError(null);
+                                            setConfirmRemoveId(loc.id);
+                                          },
+                                        },
+                                      ] satisfies DropdownMenuOption[])
+                                    : []),
+                                ]}
+                              >
+                                Actions
+                              </DropdownMenu>
+                            </td>
+                          </tr>
+                          {canManage && confirmRemoveId === loc.id && (
+                            <tr>
+                              <td colSpan={6} style={{ background: "#fef2f2", padding: "14px 18px" }}>
+                                <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                                  <div style={{ fontSize: "0.86rem", color: "#991b1b" }}>
+                                    <strong>Remove &ldquo;{loc.name}&rdquo;?</strong> Drivers will no longer see this
+                                    point for GPS matching, while historical trips keep their recorded place names.
+                                  </div>
+                                  <div className="row" style={{ gap: 8 }}>
+                                    <button
+                                      type="button"
+                                      className="btn btn-danger"
+                                      disabled={removingId === loc.id}
+                                      onClick={() => void handleArchive(loc)}
+                                    >
+                                      {removingId === loc.id ? "Removing..." : "Confirm remove"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary"
+                                      disabled={removingId === loc.id}
+                                      onClick={() => setConfirmRemoveId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
     </div>
   );
