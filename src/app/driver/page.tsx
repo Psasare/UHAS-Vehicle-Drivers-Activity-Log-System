@@ -2,10 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { syncFleetUser } from "@/lib/db";
-import { getFullUserProfile } from "@/lib/user-profile";
 import { BrandHeader } from "@/components/uhas-brand";
 import { AccountMenu } from "@/components/account-menu";
-import { UserProfileCard } from "@/components/user-profile-card";
 import { DriverConsole } from "./driver-console";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +15,6 @@ export default async function DriverPage() {
   }
 
   const user = await syncFleetUser(session.user);
-  const fullProfile = await getFullUserProfile(user.id);
 
   return (
     <>
@@ -28,8 +25,6 @@ export default async function DriverPage() {
       />
 
       <main className="container-narrow">
-        {fullProfile && <UserProfileCard profile={fullProfile} variant="compact" />}
-
         <div style={{ marginBottom: 18 }}>
           <div className="nav-rail" style={{ width: "fit-content" }}>
             <Link className="nav-pill nav-pill-active" href="/driver" aria-current="page">
