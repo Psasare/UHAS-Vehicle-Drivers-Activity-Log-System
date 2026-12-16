@@ -2861,3 +2861,36 @@ code {
     font-size: 0.88rem;
   }
 }
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  padding-right: 44px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 160ms var(--ease-apple), background-color 160ms var(--ease-apple);
+}
+
+.password-toggle-btn:hover {
+  color: var(--uhas-forest-900);
+  background: var(--bg-surface-subtle);
+}
