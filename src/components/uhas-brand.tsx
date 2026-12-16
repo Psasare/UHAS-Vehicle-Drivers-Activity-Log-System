@@ -37,14 +37,14 @@ export function UhasFleetLockup({
   subtitle = "Fleet & Driver Activity",
 }: {
   href?: string;
-  subtitle?: string;
+  subtitle?: string | null;
 }) {
   return (
     <Link href={href} className="fleet-lockup">
       <UhasEmblem size={32} />
       <span className="fleet-lockup-text">
         <span className="fleet-lockup-title">UHAS Fleet</span>
-        <span className="fleet-lockup-sub">{subtitle}</span>
+        {subtitle && <span className="fleet-lockup-sub">{subtitle}</span>}
       </span>
     </Link>
   );
@@ -56,7 +56,7 @@ export function BrandHeader({
   rightSlot,
 }: {
   href?: string;
-  subtitle?: string;
+  subtitle?: string | null;
   rightSlot?: React.ReactNode;
 }) {
   return (
@@ -67,11 +67,13 @@ export function BrandHeader({
         </Link>
         <div className="topbar-right" style={{ gap: 18 }}>
           {rightSlot && (
-            <div className="row topbar-actions" style={{ gap: 12 }}>
-              {rightSlot}
-            </div>
+            <>
+              <div className="row topbar-actions" style={{ gap: 12 }}>
+                {rightSlot}
+              </div>
+              <span className="topbar-divider" aria-hidden="true" />
+            </>
           )}
-          <span className="topbar-divider" aria-hidden="true" />
           <UhasFleetLockup href={href} subtitle={subtitle} />
         </div>
       </div>

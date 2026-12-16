@@ -255,12 +255,15 @@ textarea {
   .uhas-logo-img {
     height: 42px;
   }
+
   .topbar-right {
     gap: 10px;
   }
+
   .topbar-divider {
     display: none;
   }
+
   .fleet-lockup-sub {
     display: none;
   }
@@ -278,9 +281,11 @@ textarea {
     padding: 10px 14px;
     gap: 10px;
   }
+
   .uhas-logo-img {
     height: 40px;
   }
+
   .topbar-right {
     width: 100%;
     margin-left: 0;
@@ -289,9 +294,11 @@ textarea {
     border-top: 1px solid var(--border-hairline);
     gap: 10px;
   }
+
   .topbar-actions {
     gap: 8px;
   }
+
   .topbar-actions .btn {
     padding: 8px 13px;
     font-size: 0.84rem;
@@ -302,21 +309,26 @@ textarea {
   .uhas-logo-img {
     height: 34px;
   }
+
   .topbar-right {
     flex-wrap: wrap;
     gap: 8px;
   }
+
   .topbar-actions {
     flex: 1 1 auto;
   }
+
   .topbar-actions .btn {
     flex: 1 1 auto;
     padding: 8px 10px;
     font-size: 0.8rem;
   }
+
   .fleet-lockup-title {
     font-size: 0.84rem;
   }
+
   .uhas-emblem-img {
     width: 26px !important;
     height: 26px !important;
@@ -524,6 +536,7 @@ textarea {
     flex-direction: column;
     align-items: stretch;
   }
+
   .hero-cta-row .btn {
     width: 100%;
   }
@@ -586,7 +599,7 @@ textarea {
   margin-bottom: 18px;
 }
 
-.grid > .card {
+.grid>.card {
   margin-bottom: 0;
   padding: 18px 20px;
 }
@@ -810,6 +823,7 @@ textarea {
 }
 
 @media (max-width: 580px) {
+
   .form-grid-2,
   .form-grid-3 {
     grid-template-columns: 1fr;
@@ -987,6 +1001,7 @@ tbody tr:last-child td {
   .auth-shell {
     grid-template-columns: 1fr;
   }
+
   .auth-brand-panel {
     display: none;
   }
@@ -1274,14 +1289,17 @@ tbody tr:last-child td {
     grid-template-columns: 1fr;
     max-width: 400px;
   }
+
   .portal-role-card {
     min-height: 176px;
     padding: 26px 22px;
   }
+
   .portal-orb-left {
     left: -26%;
     bottom: -18%;
   }
+
   .portal-orb-right {
     right: -24%;
     top: -16%;
@@ -1519,6 +1537,7 @@ code {
     opacity: 0;
     transform: translateY(14px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1530,6 +1549,7 @@ code {
     opacity: 0;
     transform: translateY(12px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1541,6 +1561,7 @@ code {
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1552,6 +1573,7 @@ code {
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 0.75;
   }
+
   to {
     transform: translate3d(-28px, 18px, 0) scale(1.1);
     opacity: 1;
@@ -1562,6 +1584,7 @@ code {
   html {
     scroll-behavior: auto;
   }
+
   .hero-stage,
   .hero-stage::before,
   .hero-badge,
@@ -1571,6 +1594,7 @@ code {
   .feature-panel {
     animation: none;
   }
+
   *,
   *::before,
   *::after {
@@ -1852,7 +1876,7 @@ code {
   padding-left: 8px;
 }
 
-.profile-forms-col > .card {
+.profile-forms-col>.card {
   border-radius: 24px;
   padding: 26px 28px;
   box-shadow: 0 2px 6px rgba(2, 40, 14, 0.03), 0 12px 32px rgba(2, 40, 14, 0.05);
@@ -2088,7 +2112,7 @@ code {
   padding: 12px 16px;
 }
 
-.profile-info-row + .profile-info-row {
+.profile-info-row+.profile-info-row {
   border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 
@@ -2207,9 +2231,11 @@ code {
     grid-template-columns: 1fr;
     gap: 24px;
   }
+
   .profile-card-col {
     position: static;
   }
+
   .profile-forms-col {
     padding-left: 0;
   }
@@ -2219,18 +2245,22 @@ code {
   .profile-shell {
     padding: 20px 14px 64px;
   }
+
   .profile-card {
     padding: 22px 20px 26px;
     border-radius: 28px;
   }
+
   .profile-avatar-ring {
     width: 124px;
     height: 124px;
   }
+
   .profile-name {
     font-size: 1.12rem;
   }
-  .profile-forms-col > .card {
+
+  .profile-forms-col>.card {
     padding: 20px 18px;
   }
 }
@@ -2399,7 +2429,7 @@ code {
   gap: 4px;
 }
 
-.admin-nav-group + .admin-nav-group {
+.admin-nav-group+.admin-nav-group {
   padding-top: 12px;
   border-top: 1px solid var(--border-hairline);
 }
@@ -2486,6 +2516,7 @@ code {
   0% {
     background-position: 200% 0;
   }
+
   100% {
     background-position: -200% 0;
   }
@@ -2500,12 +2531,15 @@ code {
     grid-template-columns: 1fr;
     min-height: auto;
   }
+
   .admin-shell-content {
     padding: 16px 14px 64px;
   }
+
   .admin-sidebar {
     display: none;
   }
+
   .admin-mobile-rail {
     display: flex;
     align-items: center;
@@ -2515,5 +2549,201 @@ code {
     background: var(--bg-surface);
     border-bottom: 1px solid var(--border-hairline);
     scrollbar-width: thin;
+  }
+}
+
+/* Full-Bleed Editorial Landing Hero (UHAS Fleet Operations) */
+.landing-hero {
+  position: relative;
+  width: 100%;
+  min-height: calc(100vh - 70px);
+  min-height: calc(100dvh - 70px);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: #101914;
+}
+
+.landing-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #101914;
+  background-image: url("/images/hero-fleet.jpg?v=2");
+  background-size: cover;
+  background-position: center 52%;
+  background-repeat: no-repeat;
+  transform: scale(1.01);
+}
+
+.landing-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(10, 22, 15, 0.72) 0%, rgba(10, 22, 15, 0.52) 55%, rgba(8, 17, 12, 0.68) 100%),
+    linear-gradient(180deg, rgba(10, 20, 14, 0.36) 0%, rgba(10, 20, 14, 0.24) 50%, rgba(8, 17, 12, 0.72) 100%);
+  pointer-events: none;
+}
+
+.landing-hero-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: clamp(48px, 6vw, 84px) clamp(20px, 4vw, 48px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.landing-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin: 0 auto;
+  max-width: 720px;
+  flex: 0 1 auto;
+  animation: fadeSlideUp 540ms var(--ease-apple) both;
+}
+
+.landing-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+
+.landing-hero-pill-line {
+  width: 14px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: #ecc93c;
+  flex-shrink: 0;
+}
+
+.landing-hero-title {
+  margin: 0 0 32px;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 4.6vw, 3.65rem);
+  font-weight: 800;
+  line-height: 1.07;
+  letter-spacing: -0.036em;
+  color: #ffffff;
+}
+
+.landing-hero-accent {
+  color: #ecc93c;
+}
+
+.landing-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.landing-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 26px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 26px rgba(14, 116, 59, 0.34);
+  transition: background-color 180ms var(--ease-apple), transform 180ms var(--ease-apple), box-shadow 180ms var(--ease-apple);
+}
+
+.landing-btn-primary:hover {
+  background: var(--accent-primary-hover);
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(14, 116, 59, 0.42);
+}
+
+.landing-btn-primary:hover .btn-arrow {
+  transform: translateX(4px);
+}
+
+.landing-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: background-color 180ms var(--ease-apple), border-color 180ms var(--ease-apple), transform 180ms var(--ease-apple);
+}
+
+.landing-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.19);
+  border-color: rgba(255, 255, 255, 0.52);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.landing-features-section {
+  scroll-margin-top: 84px;
+  padding-top: 32px;
+  padding-bottom: 64px;
+}
+
+@media (max-width: 960px) {
+  .landing-hero {
+    min-height: calc(100vh - 62px);
+    min-height: calc(100dvh - 62px);
+  }
+}
+
+@media (max-width: 900px) {
+  .landing-hero-inner {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 20px 52px;
+  }
+}
+
+@media (max-width: 480px) {
+  .landing-hero-title {
+    font-size: 2rem;
+    margin-bottom: 24px;
+  }
+
+  .landing-hero-actions {
+    width: 100%;
+  }
+
+  .landing-btn-primary,
+  .landing-btn-glass {
+    flex: 1 1 auto;
+    padding: 12px 18px;
+    font-size: 0.88rem;
   }
 }
