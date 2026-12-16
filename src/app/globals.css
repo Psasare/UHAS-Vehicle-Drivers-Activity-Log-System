@@ -2597,14 +2597,6 @@ code {
   pointer-events: none;
 }
 
-.landing-hero-spotlight {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  mix-blend-mode: screen;
-}
-
 .landing-hero-inner {
   position: relative;
   z-index: 2;
@@ -2623,7 +2615,7 @@ code {
   align-items: center;
   text-align: center;
   margin: 0 auto;
-  max-width: 720px;
+  max-width: 820px;
   flex: 0 1 auto;
 }
 
@@ -2661,11 +2653,12 @@ code {
 
 .landing-hero-title {
   margin: 0 0 32px;
-  font-family: var(--font-display);
-  font-size: clamp(2.25rem, 4.6vw, 3.65rem);
+  font-family: var(--font-montserrat), var(--font-display);
+  font-size: clamp(2rem, 4.2vw, 3.4rem);
   font-weight: 800;
-  line-height: 1.09;
-  letter-spacing: -0.036em;
+  line-height: 1.12;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: #ffffff;
   text-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
 }

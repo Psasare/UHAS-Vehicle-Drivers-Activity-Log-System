@@ -124,7 +124,7 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
                 animate={{ y: "0%", opacity: 1 }}
                 transition={{ duration: 0.78, ease: EASE_OUT_EXPO, delay: 0.18 }}
               >
-                Daily activity
+                Daily Activity
               </motion.span>
             </span>
             <span className="landing-hero-line-mask">
@@ -134,7 +134,7 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
                 animate={{ y: "0%", opacity: 1 }}
                 transition={{ duration: 0.78, ease: EASE_OUT_EXPO, delay: 0.3 }}
               >
-                and expense logs
+                And Expense Logs
               </motion.span>
             </span>
             <span className="landing-hero-line-mask">
@@ -144,7 +144,7 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
                 animate={{ y: "0%", opacity: 1 }}
                 transition={{ duration: 0.78, ease: EASE_OUT_EXPO, delay: 0.42 }}
               >
-                for <span className="landing-hero-accent">UHAS drivers.</span>
+                For <span className="landing-hero-accent">UHAS Drivers.</span>
               </motion.span>
             </span>
           </h1>
