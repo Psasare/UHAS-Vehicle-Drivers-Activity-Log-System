@@ -23,27 +23,42 @@ const montserrat = localFont({
   display: "swap",
 });
 
-const inter = localFont({
+const plusJakartaSans = localFont({
   src: [
     {
-      path: "./fonts/inter-latin-wght-normal.woff2",
-      weight: "100 900",
+      path: "./fonts/plus-jakarta-sans-latin-wght-normal.woff2",
+      weight: "200 800",
       style: "normal",
     },
+    {
+      path: "./fonts/plus-jakarta-sans-latin-wght-italic.woff2",
+      weight: "200 800",
+      style: "italic",
+    },
   ],
-  variable: "--font-inter",
+  variable: "--font-plus-jakarta",
   display: "swap",
 });
 
-const jetbrainsMono = localFont({
+const ibmPlexMono = localFont({
   src: [
     {
-      path: "./fonts/jetbrains-mono-latin-wght-normal.woff2",
-      weight: "100 800",
+      path: "./fonts/ibm-plex-mono-latin-400-normal.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/ibm-plex-mono-latin-500-normal.woff2",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "./fonts/ibm-plex-mono-latin-600-normal.woff2",
+      weight: "600",
       style: "normal",
     },
   ],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-ibm-plex-mono",
   display: "swap",
 });
 
@@ -83,7 +98,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${montserrat.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${montserrat.variable} ${plusJakartaSans.variable} ${ibmPlexMono.variable}`}
       suppressHydrationWarning
     >
       <head>
