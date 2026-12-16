@@ -2,7 +2,8 @@ import Link from "next/link";
 import { auth } from "@/lib/auth/server";
 import { BrandHeader } from "@/components/uhas-brand";
 import { SignOutButton } from "@/app/dashboard/sign-out-button";
-import { LandingShowcase } from "@/components/landing-showcase";
+import { LandingHero } from "@/components/landing-hero";
+import { LandingFeatures } from "@/components/landing-features";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,8 @@ export default async function HomePage() {
         }
       />
 
-      <LandingShowcase isSignedIn={isSignedIn} />
+      <LandingHero isSignedIn={isSignedIn} />
+      <LandingFeatures />
     </>
   );
 }
