@@ -72,9 +72,6 @@ export function VehiclesManager({
   const [modelYear, setModelYear] = useState("");
   const [fuelType, setFuelType] = useState("diesel");
   const [tankCapacity, setTankCapacity] = useState("");
-  const [kmMin, setKmMin] = useState("");
-  const [kmMax, setKmMax] = useState("");
-  const [odometerKm, setOdometerKm] = useState("0");
   const [odometerStatus, setOdometerStatus] = useState("working");
   const [assignedDriverId, setAssignedDriverId] = useState("");
   const [assignedDeptId, setAssignedDeptId] = useState("");
@@ -92,9 +89,6 @@ export function VehiclesManager({
   const [editYear, setEditYear] = useState("");
   const [editFuel, setEditFuel] = useState("diesel");
   const [editTank, setEditTank] = useState("");
-  const [editKmMin, setEditKmMin] = useState("");
-  const [editKmMax, setEditKmMax] = useState("");
-  const [editOdo, setEditOdo] = useState("");
   const [editOdoStatus, setEditOdoStatus] = useState("working");
   const [editDriverId, setEditDriverId] = useState("");
   const [editDeptId, setEditDeptId] = useState("");
@@ -133,9 +127,6 @@ export function VehiclesManager({
           model_year: Number(modelYear),
           fuel_type: fuelType,
           tank_capacity_litres: Number(tankCapacity),
-          expected_km_per_litre_min: kmMin ? Number(kmMin) : null,
-          expected_km_per_litre_max: kmMax ? Number(kmMax) : null,
-          current_odometer_km: Number(odometerKm),
           odometer_status: odometerStatus,
           assigned_driver_id: assignedDriverId || null,
           assigned_department_id: assignedDeptId || null,
@@ -175,9 +166,6 @@ export function VehiclesManager({
     setEditYear(String(v.model_year));
     setEditFuel(v.fuel_type);
     setEditTank(v.tank_capacity_litres);
-    setEditKmMin(v.expected_km_per_litre_min || "");
-    setEditKmMax(v.expected_km_per_litre_max || "");
-    setEditOdo(v.current_odometer_km);
     setEditOdoStatus(v.odometer_status);
     setEditDriverId(v.assigned_driver_id || "");
     setEditDeptId(v.assigned_department_id || "");
@@ -204,9 +192,6 @@ export function VehiclesManager({
           model_year: Number(editYear),
           fuel_type: editFuel,
           tank_capacity_litres: Number(editTank),
-          expected_km_per_litre_min: editKmMin ? Number(editKmMin) : null,
-          expected_km_per_litre_max: editKmMax ? Number(editKmMax) : null,
-          current_odometer_km: Number(editOdo),
           odometer_status: editOdoStatus,
           assigned_driver_id: editDriverId || null,
           assigned_department_id: editDeptId || null,
@@ -295,7 +280,7 @@ export function VehiclesManager({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="v-make">Make</label>
+                  <label htmlFor="v-make">Brand of Vehicle</label>
                   <input id="v-make" required value={make} onChange={(e) => setMake(e.target.value)} />
                 </div>
                 <div className="field">
@@ -335,25 +320,6 @@ export function VehiclesManager({
                     required
                     value={tankCapacity}
                     onChange={(e) => setTankCapacity(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="v-km-min">Expected km/L Min</label>
-                  <input id="v-km-min" type="number" step="0.1" value={kmMin} onChange={(e) => setKmMin(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="v-km-max">Expected km/L Max</label>
-                  <input id="v-km-max" type="number" step="0.1" value={kmMax} onChange={(e) => setKmMax(e.target.value)} />
-                </div>
-                <div className="field">
-                  <label htmlFor="v-odo">Current Odometer (km)</label>
-                  <input
-                    id="v-odo"
-                    type="number"
-                    step="0.1"
-                    required
-                    value={odometerKm}
-                    onChange={(e) => setOdometerKm(e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -478,7 +444,7 @@ export function VehiclesManager({
                   <input
                     type="search"
                     className="search-input"
-                    placeholder="Search plate, make, model, driver, unit..."
+                    placeholder="Search plate, brand, model, driver, unit..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />
@@ -661,7 +627,7 @@ export function VehiclesManager({
                                         <input id={`ev-reg-${v.id}`} required value={editReg} onChange={(e) => setEditReg(e.target.value)} />
                                       </div>
                                       <div className="field" style={{ marginBottom: 0 }}>
-                                        <label htmlFor={`ev-make-${v.id}`}>Make</label>
+                                        <label htmlFor={`ev-make-${v.id}`}>Brand of Vehicle</label>
                                         <input id={`ev-make-${v.id}`} required value={editMake} onChange={(e) => setEditMake(e.target.value)} />
                                       </div>
                                       <div className="field" style={{ marginBottom: 0 }}>
@@ -687,18 +653,6 @@ export function VehiclesManager({
                                       <div className="field" style={{ marginBottom: 0 }}>
                                         <label htmlFor={`ev-tank-${v.id}`}>Tank Size (L)</label>
                                         <input id={`ev-tank-${v.id}`} type="number" step="0.1" required value={editTank} onChange={(e) => setEditTank(e.target.value)} />
-                                      </div>
-                                      <div className="field" style={{ marginBottom: 0 }}>
-                                        <label htmlFor={`ev-kmmin-${v.id}`}>Expected km/L Min</label>
-                                        <input id={`ev-kmmin-${v.id}`} type="number" step="0.1" value={editKmMin} onChange={(e) => setEditKmMin(e.target.value)} />
-                                      </div>
-                                      <div className="field" style={{ marginBottom: 0 }}>
-                                        <label htmlFor={`ev-kmmax-${v.id}`}>Expected km/L Max</label>
-                                        <input id={`ev-kmmax-${v.id}`} type="number" step="0.1" value={editKmMax} onChange={(e) => setEditKmMax(e.target.value)} />
-                                      </div>
-                                      <div className="field" style={{ marginBottom: 0 }}>
-                                        <label htmlFor={`ev-odo-${v.id}`}>Odometer (km)</label>
-                                        <input id={`ev-odo-${v.id}`} type="number" step="0.1" required value={editOdo} onChange={(e) => setEditOdo(e.target.value)} />
                                       </div>
                                       <div className="field" style={{ marginBottom: 0 }}>
                                         <label htmlFor={`ev-odost-${v.id}`}>Odometer Status</label>
