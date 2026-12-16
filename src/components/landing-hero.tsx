@@ -4,14 +4,11 @@ import { useRef } from "react";
 import Link from "next/link";
 import {
   motion,
-  useMotionTemplate,
   useMotionValue,
   useReducedMotion,
-  useScroll,
   useSpring,
-  useTransform,
 } from "framer-motion";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 interface LandingHeroProps {
   isSignedIn: boolean;
@@ -23,33 +20,12 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
-  // Scroll-linked parallax depth
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end start"],
-  });
-
-  const bgScrollY = useTransform(scrollYProgress, [0, 1], [0, 110]);
-  const copyScrollY = useTransform(scrollYProgress, [0, 1], [0, 52]);
-  const copyOpacity = useTransform(scrollYProgress, [0, 0.78], [1, 0.18]);
-  const scrollCueOpacity = useTransform(scrollYProgress, [0, 0.16], [1, 0]);
-
-  // Smooth spring-damped pointer parallax & ambient spotlight
+  // Smooth spring-damped pointer depth
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
-  const spotX = useMotionValue(50);
-  const spotY = useMotionValue(45);
 
   const smoothBgX = useSpring(pointerX, { stiffness: 65, damping: 22, mass: 0.7 });
   const smoothBgY = useSpring(pointerY, { stiffness: 65, damping: 22, mass: 0.7 });
-  const combinedBgY = useTransform(
-    [bgScrollY, smoothBgY],
-    ([scrollVal, mouseVal]) => (scrollVal as number) + (mouseVal as number),
-  );
-  const smoothSpotX = useSpring(spotX, { stiffness: 90, damping: 26 });
-  const smoothSpotY = useSpring(spotY, { stiffness: 90, damping: 26 });
-
-  const spotlightBackground = useMotionTemplate`radial-gradient(560px circle at ${smoothSpotX}% ${smoothSpotY}%, rgba(236, 201, 60, 0.13), rgba(14, 116, 59, 0.11) 42%, transparent 72%)`;
 
   function handleMouseMove(e: React.MouseEvent<HTMLElement>) {
     if (prefersReducedMotion || !sectionRef.current) return;
@@ -59,23 +35,11 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
 
     pointerX.set((0.5 - nx) * 24);
     pointerY.set((0.5 - ny) * 16);
-    spotX.set(nx * 100);
-    spotY.set(ny * 100);
   }
 
   function handleMouseLeave() {
     pointerX.set(0);
     pointerY.set(0);
-    spotX.set(50);
-    spotY.set(45);
-  }
-
-  function scrollToFeatures(e: React.MouseEvent<HTMLAnchorElement>) {
-    const el = document.getElementById("features");
-    if (el) {
-      e.preventDefault();
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
   }
 
   return (
@@ -86,7 +50,7 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
     >
-      {/* Multi-layer parallax + slow cinematic Ken Burns background */}
+      {/* Pointer depth + slow cinematic Ken Burns background */}
       <motion.div
         className="landing-hero-bg-layer"
         style={
@@ -94,7 +58,7 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
             ? undefined
             : {
                 x: smoothBgX,
-                y: combinedBgY,
+                y: smoothBgY,
               }
         }
         aria-hidden="true"
@@ -131,27 +95,8 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
       {/* Atmospheric editorial scrim */}
       <div className="landing-hero-scrim" aria-hidden="true" />
 
-      {/* Subtle interactive spotlight responding to cursor position */}
-      {!prefersReducedMotion && (
-        <motion.div
-          className="landing-hero-spotlight"
-          style={{ background: spotlightBackground }}
-          aria-hidden="true"
-        />
-      )}
-
       {/* Centered choreographed hero copy */}
-      <motion.div
-        className="landing-hero-inner"
-        style={
-          prefersReducedMotion
-            ? undefined
-            : {
-                y: copyScrollY,
-                opacity: copyOpacity,
-              }
-        }
-      >
+      <div className="landing-hero-inner">
         <div className="landing-hero-copy">
           <motion.div
             className="landing-hero-pill"
@@ -233,39 +178,13 @@ export function LandingHero({ isSignedIn }: LandingHeroProps) {
               whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
               transition={{ type: "spring", stiffness: 420, damping: 24 }}
             >
-              <a
-                className="landing-btn-glass"
-                href="#features"
-                onClick={scrollToFeatures}
-              >
+              <a className="landing-btn-glass" href="#features">
                 Explore features
               </a>
             </motion.div>
           </motion.div>
         </div>
-      </motion.div>
-
-      {/* Subtle bottom scroll cue */}
-      <motion.a
-        href="#features"
-        onClick={scrollToFeatures}
-        className="landing-scroll-cue"
-        aria-label="Scroll to features"
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: EASE_OUT_EXPO, delay: 0.85 }}
-        style={prefersReducedMotion ? undefined : { opacity: scrollCueOpacity }}
-      >
-        <span className="landing-scroll-cue-label">Scroll to explore</span>
-        <motion.span
-          className="landing-scroll-cue-icon"
-          animate={prefersReducedMotion ? undefined : { y: [0, 4, 0] }}
-          transition={{ duration: 1.9, repeat: Infinity, ease: "easeInOut" }}
-          aria-hidden="true"
-        >
-          <ChevronDown size={15} strokeWidth={2.2} />
-        </motion.span>
-      </motion.a>
+      </div>
     </section>
   );
 }

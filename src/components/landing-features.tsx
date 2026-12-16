@@ -1,6 +1,3 @@
-"use client";
-
-import { motion, useReducedMotion } from "framer-motion";
 import {
   CheckCircle2,
   CreditCard,
@@ -9,8 +6,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-
-const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const DRIVER_FEATURES = [
   {
@@ -55,38 +50,19 @@ const MANAGEMENT_FEATURES = [
 ] as const;
 
 export function LandingFeatures() {
-  const prefersReducedMotion = useReducedMotion();
-
   return (
     <main id="features" className="container landing-features-section">
       <section className="feature-band" aria-label="System workflows">
-        <motion.div
-          className="feature-panel landing-feature-panel"
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 26 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
-        >
+        <div className="feature-panel landing-feature-panel">
           <h2 className="section-title">What UHAS drivers record each day</h2>
           <p className="muted" style={{ margin: 0 }}>
             Log full shifts from a phone, replacing paper logbooks and scattered receipts across UHAS units.
           </p>
           <ul className="feature-list">
-            {DRIVER_FEATURES.map((item, idx) => {
+            {DRIVER_FEATURES.map((item) => {
               const Icon = item.icon;
               return (
-                <motion.li
-                  key={item.title}
-                  className="landing-feature-item"
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{
-                    duration: 0.5,
-                    ease: EASE_OUT_EXPO,
-                    delay: 0.08 + idx * 0.08,
-                  }}
-                >
+                <li key={item.title} className="landing-feature-item">
                   <span className="feature-icon landing-feature-icon" aria-hidden="true">
                     <Icon size={18} strokeWidth={1.85} />
                   </span>
@@ -94,39 +70,22 @@ export function LandingFeatures() {
                     <strong>{item.title}</strong>
                     <div className="muted">{item.description}</div>
                   </div>
-                </motion.li>
+                </li>
               );
             })}
           </ul>
-        </motion.div>
+        </div>
 
-        <motion.div
-          className="feature-panel landing-feature-panel"
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 26 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EASE_OUT_EXPO, delay: 0.1 }}
-        >
+        <div className="feature-panel landing-feature-panel">
           <h2 className="section-title">What Transport, Finance, and Heads of Department get</h2>
           <p className="muted" style={{ margin: 0 }}>
             Verified logs, expenses, and repairs archived by department and ready for university reporting.
           </p>
           <ul className="feature-list">
-            {MANAGEMENT_FEATURES.map((item, idx) => {
+            {MANAGEMENT_FEATURES.map((item) => {
               const Icon = item.icon;
               return (
-                <motion.li
-                  key={item.title}
-                  className="landing-feature-item"
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{
-                    duration: 0.5,
-                    ease: EASE_OUT_EXPO,
-                    delay: 0.14 + idx * 0.08,
-                  }}
-                >
+                <li key={item.title} className="landing-feature-item">
                   <span className="feature-icon landing-feature-icon" aria-hidden="true">
                     <Icon size={18} strokeWidth={1.85} />
                   </span>
@@ -134,11 +93,11 @@ export function LandingFeatures() {
                     <strong>{item.title}</strong>
                     <div className="muted">{item.description}</div>
                   </div>
-                </motion.li>
+                </li>
               );
             })}
           </ul>
-        </motion.div>
+        </div>
       </section>
     </main>
   );

@@ -13,8 +13,8 @@ export function AuthShell({
   return (
     <div className="portal-page">
       <PortalStyles />
-      <div className="portal-orb-left" aria-hidden="true" />
-      <div className="portal-orb-right" aria-hidden="true" />
+      <div className="portal-bg" aria-hidden="true" />
+      <div className="portal-scrim" aria-hidden="true" />
 
       <div className="portal-inner">
         <div className="portal-institution">
@@ -27,7 +27,11 @@ export function AuthShell({
               className="portal-crest-img"
             />
           </Link>
-          <h1 className="portal-univ-title">University of Health and Allied Sciences</h1>
+          <div className="portal-brand-row">
+            <span className="portal-brand-rule portal-brand-rule-left" aria-hidden="true" />
+            <h1 className="portal-univ-title">UHAS FLEET OPERATIONS</h1>
+            <span className="portal-brand-rule portal-brand-rule-right" aria-hidden="true" />
+          </div>
           <p className="portal-univ-sub">{subtitle}</p>
         </div>
 

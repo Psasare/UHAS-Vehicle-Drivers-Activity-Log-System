@@ -2,35 +2,37 @@ export const PORTAL_STYLES_CSS = `
 .portal-page {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   overflow: hidden;
-  background: linear-gradient(155deg, #f6fbf7 0%, #edf6ef 100%);
+  background: #141e19;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(22px, 4vw, 48px) clamp(14px, 3vw, 28px);
+  padding: clamp(24px, 4vw, 48px) clamp(14px, 3vw, 28px);
   box-sizing: border-box;
 }
-.portal-orb-left {
+.portal-bg {
   position: absolute;
-  left: -9%;
-  bottom: -24%;
-  width: clamp(320px, 41vw, 570px);
-  height: clamp(320px, 41vw, 570px);
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(2, 60, 20, 0.78) 0%, rgba(14, 116, 59, 0.56) 100%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #141e19;
+  background-image: url("/images/hero-fleet.jpg?v=2");
+  background-size: cover;
+  background-position: center 58%;
+  background-repeat: no-repeat;
+  transform: scale(1.02);
   pointer-events: none;
   z-index: 0;
 }
-.portal-orb-right {
+.portal-scrim {
   position: absolute;
-  right: -7%;
-  top: -20%;
-  width: clamp(270px, 34vw, 470px);
-  height: clamp(270px, 34vw, 470px);
-  border-radius: 50%;
-  background: rgba(243, 236, 24, 0.58);
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(24, 36, 30, 0.86) 0%, rgba(20, 32, 26, 0.66) 46%, rgba(11, 20, 15, 0.84) 100%),
+    radial-gradient(circle at 50% 34%, rgba(26, 40, 33, 0.35) 0%, rgba(10, 18, 14, 0.56) 100%);
   pointer-events: none;
   z-index: 0;
 }
@@ -38,7 +40,7 @@ export const PORTAL_STYLES_CSS = `
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 840px;
+  max-width: 880px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -49,38 +51,64 @@ export const PORTAL_STYLES_CSS = `
   flex-direction: column;
   align-items: center;
   text-align: center;
-  margin-bottom: clamp(26px, 3.8vw, 38px);
+  margin-bottom: clamp(28px, 4vw, 42px);
 }
 .portal-crest-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
+  margin-bottom: 18px;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .portal-crest-link:hover {
-  transform: scale(1.04);
+  transform: scale(1.05);
 }
 .portal-crest-img {
   display: block;
-  width: clamp(74px, 8vw, 92px);
-  height: clamp(74px, 8vw, 92px);
+  width: clamp(74px, 8vw, 90px);
+  height: clamp(74px, 8vw, 90px);
   object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.32));
+}
+.portal-brand-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 22px);
+  margin-bottom: 12px;
+  max-width: 100%;
+}
+.portal-brand-rule {
+  display: block;
+  width: clamp(28px, 5vw, 58px);
+  height: 2px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.portal-brand-rule-left {
+  background: linear-gradient(90deg, rgba(240, 216, 118, 0) 0%, rgba(240, 216, 118, 0.92) 100%);
+}
+.portal-brand-rule-right {
+  background: linear-gradient(270deg, rgba(240, 216, 118, 0) 0%, rgba(240, 216, 118, 0.92) 100%);
 }
 .portal-univ-title {
-  margin: 0 0 8px;
-  font-size: clamp(1.5rem, 3.3vw, 2.5rem);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.7vw, 2.05rem);
   font-weight: 800;
-  letter-spacing: -0.036em;
-  line-height: 1.12;
-  text-wrap: balance;
-  color: #023c14;
+  letter-spacing: 0.14em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: #f0d876;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
 }
 .portal-univ-sub {
   margin: 0;
-  font-size: clamp(0.9rem, 1.25vw, 1rem);
+  font-size: clamp(0.95rem, 1.35vw, 1.08rem);
   font-weight: 600;
-  color: #0e743b;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.26);
 }
 .portal-chooser-stage {
   width: 100%;
@@ -100,20 +128,20 @@ export const PORTAL_STYLES_CSS = `
   appearance: none;
   -webkit-appearance: none;
   font-family: inherit;
-  border: 1px solid rgba(14, 116, 59, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.38);
   border-radius: 26px;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  min-height: 228px;
-  padding: clamp(28px, 3.4vw, 38px) clamp(18px, 2.2vw, 24px);
+  background: rgba(255, 255, 255, 0.91);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  min-height: 224px;
+  padding: clamp(28px, 3.4vw, 36px) clamp(18px, 2.2vw, 24px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
   cursor: pointer;
-  box-shadow: 0 12px 34px rgba(2, 60, 20, 0.08), 0 1px 2px rgba(2, 60, 20, 0.05);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.34), 0 1px 2px rgba(0, 0, 0, 0.18);
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 260ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -121,9 +149,9 @@ export const PORTAL_STYLES_CSS = `
 }
 .portal-role-card:hover {
   transform: translateY(-6px);
-  background: rgba(255, 255, 255, 0.97);
-  border-color: #0e743b;
-  box-shadow: 0 22px 44px rgba(2, 60, 20, 0.16);
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(240, 216, 118, 0.9);
+  box-shadow: 0 28px 58px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(240, 216, 118, 0.35);
 }
 .portal-role-card:active {
   transform: translateY(-2px) scale(0.99);
@@ -149,7 +177,7 @@ export const PORTAL_STYLES_CSS = `
 .portal-role-card:hover .portal-icon-circle {
   background: #023c14;
   border-color: #023c14;
-  color: #f3ec18;
+  color: #f0d876;
   transform: scale(1.06);
   box-shadow: 0 12px 24px rgba(2, 60, 20, 0.28);
 }
@@ -169,18 +197,30 @@ export const PORTAL_STYLES_CSS = `
   max-width: 22ch;
 }
 .portal-foot-note {
-  margin-top: 24px;
+  margin-top: 26px;
   text-align: center;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
 }
 .portal-foot-note a {
-  color: #023c14;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.92);
+  font-weight: 600;
   text-decoration: none;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 .portal-foot-note a:hover {
-  color: #0e743b;
-  text-decoration: underline;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(240, 216, 118, 0.65);
+  color: #f0d876;
+  text-decoration: none;
 }
 
 /* Minimal Role Sign-In Card */
@@ -195,12 +235,12 @@ export const PORTAL_STYLES_CSS = `
 .portal-simple-card {
   width: 100%;
   border-radius: 26px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   padding: clamp(26px, 4vw, 34px);
-  box-shadow: 0 20px 48px rgba(2, 60, 20, 0.11), 0 1px 2px rgba(2, 60, 20, 0.05);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.16);
   box-sizing: border-box;
 }
 .portal-back-link {
@@ -358,13 +398,13 @@ export const PORTAL_STYLES_CSS = `
 }
 .portal-form-card {
   width: 100%;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.98);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 26px;
   padding: clamp(26px, 4vw, 34px);
-  box-shadow: 0 18px 42px rgba(2, 60, 20, 0.11), 0 1px 2px rgba(2, 60, 20, 0.05);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.16);
   box-sizing: border-box;
 }
 .portal-form-card .field {
@@ -440,16 +480,14 @@ export const PORTAL_STYLES_CSS = `
     max-width: 400px;
   }
   .portal-role-card {
-    min-height: 176px;
-    padding: 26px 22px;
+    min-height: 172px;
+    padding: 24px 20px;
   }
-  .portal-orb-left {
-    left: -26%;
-    bottom: -18%;
+  .portal-brand-rule {
+    width: 24px;
   }
-  .portal-orb-right {
-    right: -24%;
-    top: -16%;
+  .portal-univ-title {
+    letter-spacing: 0.1em;
   }
 }
 `;
