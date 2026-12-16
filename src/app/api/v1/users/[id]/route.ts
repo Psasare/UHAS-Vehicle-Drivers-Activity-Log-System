@@ -84,9 +84,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (departmentId && !isUuid(departmentId)) {
     return NextResponse.json({ error: "Invalid department_id." }, { status: 400 });
   }
-  if (id === actor.id && isDisabled === true) {
+  if (id === actor.id && (isDisabled === true || accountStatus === "suspended")) {
     return NextResponse.json(
-      { error: "You cannot disable your own active admin account." },
+      { error: "You cannot disable or suspend your own active admin account." },
       { status: 400 }
     );
   }
