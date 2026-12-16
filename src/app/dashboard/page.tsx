@@ -15,6 +15,9 @@ export default async function DashboardPage() {
   }
 
   const fleetUser = await syncFleetUser(session.user);
+  if (fleetUser.role === "driver") {
+    redirect("/driver");
+  }
 
   const [countsRes, locationsRes, departmentsRes] = await Promise.all([
     query<{

@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   }
   if (!isValidMediaPurpose(purpose)) {
     return NextResponse.json(
-      { error: "purpose must be 'fuel_receipt', 'expense_receipt', 'driver_passport', or 'user_passport'." },
+      { error: "purpose must be 'fuel_receipt', 'expense_receipt', 'driver_passport', 'user_passport', or 'incident_photo'." },
       { status: 400 }
     );
   }

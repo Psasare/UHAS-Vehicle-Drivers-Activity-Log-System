@@ -1,9 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, Camera, Eye, Fuel, Receipt } from "lucide-react";
 import { matchUhasLocation, type BreadcrumbPoint, type GeoLocationRecord } from "@/lib/geo";
 import { GoogleMapCanvas, type MapMarkerItem, type MapRouteLine } from "@/components/google-map-canvas";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { ReceiptModal } from "@/components/receipt-modal";
+import { compressImageFile } from "@/lib/offline/image-compress";
 import {
   buildGoogleMapsPinUrl,
   buildGoogleMapsRouteUrl,
@@ -64,6 +68,18 @@ interface TripRow {
   client_ended_at: string | null;
 }
 
+interface ShiftLogItem {
+  id: string;
+  shift_id: string | null;
+  log_type: string;
+  severity: string;
+  title: string;
+  notes: string;
+  location_name: string | null;
+  photo_key: string | null;
+  client_occurred_at: string;
+}
+
 interface BootstrapData {
   today: string;
   assigned_vehicle: VehicleOption | null;
@@ -72,9 +88,29 @@ interface BootstrapData {
   active_trip: TripRow | null;
   active_trip_breadcrumbs?: Array<{ lat: number; lng: number; recorded_at: string }>;
   shift_trips: TripRow[];
+  shift_logs?: ShiftLogItem[];
   uhas_locations: GeoLocationRecord[];
   trip_purposes: { value: string; label: string }[];
 }
+
+const SHIFT_LOG_OPTIONS = [
+  { value: "standby_waiting", label: "Standby / Waiting Duty" },
+  { value: "handover", label: "Vehicle / Key Handover" },
+  { value: "cleaning_prep", label: "Vehicle Cleaning & Prep" },
+  { value: "official_duty", label: "Other Official Duty" },
+  { value: "breakdown", label: "Breakdown / Mechanical Failure (Alerts Officer)" },
+  { value: "road_incident", label: "Road Incident / Accident (Alerts Officer)" },
+  { value: "other_activity", label: "General Shift Activity Note" },
+];
+
+const FUEL_LEVEL_OPTIONS = [
+  { value: "", label: "Select fuel level" },
+  { value: "Full", label: "Full tank" },
+  { value: "3/4", label: "3/4 tank" },
+  { value: "Half", label: "Half tank" },
+  { value: "1/4", label: "1/4 tank" },
+  { value: "Low / Reserve", label: "Low / Reserve" },
+];
 
 const CHECKLIST_LABELS: { key: string; label: string }[] = [
   { key: "tyres", label: "Tyres" },
@@ -132,7 +168,20 @@ export function DriverConsole() {
 
   // Check-out state
   const [closingOdo, setClosingOdo] = useState("");
+  const [closingFuelLevel, setClosingFuelLevel] = useState("");
+  const [closingParkedAt, setClosingParkedAt] = useState("");
+  const [closingNotes, setClosingNotes] = useState("");
   const [priorCloseOdo, setPriorCloseOdo] = useState("");
+
+  // Duty / Standby / Incident Log state
+  const [logType, setLogType] = useState("standby_waiting");
+  const [logTitle, setLogTitle] = useState("");
+  const [logLocation, setLogLocation] = useState("");
+  const [logNotes, setLogNotes] = useState("");
+  const [logPhotoKey, setLogPhotoKey] = useState<string | null>(null);
+  const [uploadingLogPhoto, setUploadingLogPhoto] = useState(false);
+  const [savingLog, setSavingLog] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<{ url: string; title: string } | null>(null);
 
   const pendingPointsRef = useRef<BreadcrumbPoint[]>([]);
 
@@ -447,7 +496,12 @@ export function DriverConsole() {
     }
   }
 
-  async function handleCheckOut(shift: ActiveShift, odometerValue: string, markUnclosed = false) {
+  async function handleCheckOut(
+    shift: ActiveShift,
+    odometerValue: string,
+    markUnclosed = false,
+    extraNotes?: string
+  ) {
     if (!data) return;
     setBusy(true);
     setError(null);
@@ -460,6 +514,7 @@ export function DriverConsole() {
       shift_idempotency_key: shift.local_idempotency_key,
       closing_odometer_km: markUnclosed ? null : Number(odometerValue),
       mark_unclosed: markUnclosed,
+      condition_notes: extraNotes || null,
       client_occurred_at: nowIso,
     };
 
@@ -470,6 +525,9 @@ export function DriverConsole() {
       });
       setPendingCount(nextCount);
       await persistOptimistic({ ...data, active_shift: null, active_trip: null, shift_trips: [] });
+      setClosingFuelLevel("");
+      setClosingParkedAt("");
+      setClosingNotes("");
       setNotice("Check-out saved offline. Will sync automatically when internet returns.");
     };
 
@@ -488,6 +546,9 @@ export function DriverConsole() {
         setError(json.error || "Check-out failed.");
         return;
       }
+      setClosingFuelLevel("");
+      setClosingParkedAt("");
+      setClosingNotes("");
       setNotice(
         markUnclosed
           ? "Previous shift flagged for the Fleet Officer. You can now check in for today."
@@ -498,6 +559,74 @@ export function DriverConsole() {
       await saveOfflineCheckOut();
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleLogPhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogPhoto(true);
+    setError(null);
+    try {
+      const compressed = await compressImageFile(file, { maxWidth: 1200, quality: 0.78 });
+      const fd = new FormData();
+      fd.append("file", new File([compressed.blob], "shift-incident.jpg", { type: compressed.mimeType }));
+      fd.append("purpose", "incident_photo");
+      const res = await fetch("/api/v1/media/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Could not upload photo.");
+        return;
+      }
+      setLogPhotoKey(json.object_key);
+      setNotice(`Photo attached (${Math.round(compressed.byteSize / 1024)} KB).`);
+    } catch {
+      setError("Could not compress or upload photo.");
+    } finally {
+      setUploadingLogPhoto(false);
+    }
+  }
+
+  async function handleSaveShiftLog(e: React.FormEvent) {
+    e.preventDefault();
+    if (!data) return;
+    setSavingLog(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/v1/driver/logs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shift_id: data.active_shift && !data.active_shift.local_idempotency_key ? data.active_shift.id : null,
+          vehicle_id: data.active_shift?.vehicle_id || vehicleId || data.assigned_vehicle?.id || null,
+          log_type: logType,
+          title: logTitle.trim(),
+          notes: logNotes.trim(),
+          location_name: logLocation.trim() || gpsFix?.matchedPlace || null,
+          latitude: gpsFix?.lat ?? null,
+          longitude: gpsFix?.lng ?? null,
+          photo_key: logPhotoKey,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Could not save shift activity log.");
+        return;
+      }
+      const isUrgent = logType === "breakdown" || logType === "road_incident";
+      setLogTitle("");
+      setLogLocation("");
+      setLogNotes("");
+      setLogPhotoKey(null);
+      setNotice(
+        isUrgent
+          ? "Incident recorded and Fleet Officer has been alerted."
+          : "Shift activity log recorded."
+      );
+      await loadBootstrap();
+    } finally {
+      setSavingLog(false);
     }
   }
 
@@ -777,34 +906,71 @@ export function DriverConsole() {
 
   const activeShift = data.active_shift;
   const activeTrip = data.active_trip;
+  const shiftLogs = data.shift_logs ?? [];
+
+  function composeCheckOutNotes(): string | undefined {
+    const parts: string[] = [];
+    if (closingFuelLevel) parts.push(`Fuel level: ${closingFuelLevel}`);
+    if (closingParkedAt.trim()) parts.push(`Parked at: ${closingParkedAt.trim()}`);
+    if (closingNotes.trim()) parts.push(closingNotes.trim());
+    return parts.length > 0 ? parts.join(" | ") : undefined;
+  }
 
   return (
-    <>
-      <div className="card" style={{ padding: "12px 16px" }}>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div className="row">
+    <div style={{ display: "grid", gap: 16 }}>
+      <div className="card" style={{ padding: "14px 18px", marginBottom: 0 }}>
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <span className={isOnline ? "badge" : "badge badge-warn"}>
               {isOnline ? "Online" : "Offline mode"}
             </span>
             {pendingCount > 0 ? (
-              <span className="muted" style={{ fontWeight: 600 }}>
-                Saved offline &middot; {pendingCount} pending sync
+              <span className="muted" style={{ fontWeight: 600, fontSize: "0.84rem" }}>
+                {pendingCount} pending sync
               </span>
             ) : (
-              <span className="muted">All entries synced</span>
+              <span className="muted" style={{ fontSize: "0.84rem" }}>
+                All entries synced
+              </span>
+            )}
+            <span className="badge badge-muted">
+              {activeTrip
+                ? "On active trip"
+                : activeShift
+                  ? "Shift checked in"
+                  : "Not checked in"}
+            </span>
+          </div>
+
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <Link
+              href="/driver/expenses"
+              className="btn btn-secondary"
+              style={{ padding: "7px 12px", fontSize: "0.82rem" }}
+            >
+              <Receipt size={14} />
+              <span>Log expense</span>
+            </Link>
+            <Link
+              href="/driver/fuel"
+              className="btn btn-secondary"
+              style={{ padding: "7px 12px", fontSize: "0.82rem" }}
+            >
+              <Fuel size={14} />
+              <span>Log fuel</span>
+            </Link>
+            {pendingCount > 0 && (
+              <button
+                className="btn"
+                style={{ padding: "7px 12px", fontSize: "0.82rem" }}
+                type="button"
+                disabled={syncing || !isOnline}
+                onClick={handleSyncNow}
+              >
+                {syncing ? "Syncing..." : "Sync now"}
+              </button>
             )}
           </div>
-          {pendingCount > 0 && (
-            <button
-              className="btn btn-secondary"
-              style={{ padding: "6px 12px", fontSize: "0.85rem" }}
-              type="button"
-              disabled={syncing || !isOnline}
-              onClick={handleSyncNow}
-            >
-              {syncing ? "Syncing..." : "Sync Now"}
-            </button>
-          )}
         </div>
       </div>
 
@@ -930,10 +1096,9 @@ export function DriverConsole() {
               </div>
 
               <div className="field">
-                <label htmlFor="ci-notes">Condition Notes (optional)</label>
+                <label htmlFor="ci-notes">Condition Notes</label>
                 <input
                   id="ci-notes"
-                  placeholder="e.g., Rear left tyre low pressure"
                   value={conditionNotes}
                   onChange={(e) => setConditionNotes(e.target.value)}
                 />
@@ -1008,11 +1173,26 @@ export function DriverConsole() {
               </div>
 
               <form onSubmit={handleEndTrip}>
+                {data.uhas_locations.length > 0 && (
+                  <div className="field">
+                    <label htmlFor="et-campus">Quick Pick UHAS Campus Point</label>
+                    <SelectMenu
+                      id="et-campus"
+                      value={data.uhas_locations.some((l) => l.name === endPlace) ? endPlace : ""}
+                      onChange={(val) => {
+                        if (val) setEndPlace(val);
+                      }}
+                      options={[
+                        { value: "", label: "Choose a campus point or type below" },
+                        ...data.uhas_locations.map((l) => ({ value: l.name, label: l.name })),
+                      ]}
+                    />
+                  </div>
+                )}
                 <div className="field">
                   <label htmlFor="et-place">Destination Place Name</label>
                   <input
                     id="et-place"
-                    placeholder="Auto-filled on campus or type destination"
                     value={endPlace}
                     onChange={(e) => setEndPlace(e.target.value)}
                   />
@@ -1085,11 +1265,26 @@ export function DriverConsole() {
                       }))}
                     />
                   </div>
+                  {data.uhas_locations.length > 0 && (
+                    <div className="field">
+                      <label htmlFor="st-campus">Quick Pick UHAS Campus Point</label>
+                      <SelectMenu
+                        id="st-campus"
+                        value={data.uhas_locations.some((l) => l.name === startPlace) ? startPlace : ""}
+                        onChange={(val) => {
+                          if (val) setStartPlace(val);
+                        }}
+                        options={[
+                          { value: "", label: "Choose a campus point or type below" },
+                          ...data.uhas_locations.map((l) => ({ value: l.name, label: l.name })),
+                        ]}
+                      />
+                    </div>
+                  )}
                   <div className="field">
                     <label htmlFor="st-place">Start Place Name</label>
                     <input
                       id="st-place"
-                      placeholder="Auto-filled from campus points or type start place"
                       value={startPlace}
                       onChange={(e) => setStartPlace(e.target.value)}
                     />
@@ -1106,10 +1301,9 @@ export function DriverConsole() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="st-pass">Passengers / Items Carried (optional)</label>
+                    <label htmlFor="st-pass">Passengers / Items Carried</label>
                     <input
                       id="st-pass"
-                      placeholder="e.g., 3 IT staff"
                       value={passengers}
                       onChange={(e) => setPassengers(e.target.value)}
                     />
@@ -1121,23 +1315,50 @@ export function DriverConsole() {
               </div>
 
               <div className="card">
-                <h2 style={{ marginTop: 0 }}>End-of-Day Check-Out</h2>
+                <h2 style={{ marginTop: 0 }}>End-of-Day Check-Out &amp; Handover</h2>
+                <div className="form-grid-3" style={{ marginBottom: 14 }}>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="co-odo">Closing Odometer (km)</label>
+                    <input
+                      id="co-odo"
+                      type="number"
+                      step="0.1"
+                      required
+                      value={closingOdo}
+                      onChange={(e) => setClosingOdo(e.target.value)}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="co-fuel">Fuel Level</label>
+                    <SelectMenu
+                      id="co-fuel"
+                      value={closingFuelLevel}
+                      onChange={setClosingFuelLevel}
+                      options={FUEL_LEVEL_OPTIONS}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="co-park">Parked At</label>
+                    <input
+                      id="co-park"
+                      value={closingParkedAt}
+                      onChange={(e) => setClosingParkedAt(e.target.value)}
+                    />
+                  </div>
+                </div>
                 <div className="field">
-                  <label htmlFor="co-odo">Closing Odometer (km)</label>
+                  <label htmlFor="co-notes">Handover / End-of-Day Notes</label>
                   <input
-                    id="co-odo"
-                    type="number"
-                    step="0.1"
-                    required
-                    value={closingOdo}
-                    onChange={(e) => setClosingOdo(e.target.value)}
+                    id="co-notes"
+                    value={closingNotes}
+                    onChange={(e) => setClosingNotes(e.target.value)}
                   />
                 </div>
                 <button
                   className="btn btn-secondary btn-lg"
                   type="button"
                   disabled={busy || !closingOdo}
-                  onClick={() => handleCheckOut(activeShift, closingOdo, false)}
+                  onClick={() => handleCheckOut(activeShift, closingOdo, false, composeCheckOutNotes())}
                 >
                   {busy ? "Checking out..." : "Check Out for Today"}
                 </button>
@@ -1230,6 +1451,177 @@ export function DriverConsole() {
           </div>
         </>
       )}
-    </>
+
+      <div className="card" style={{ marginBottom: 0 }}>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
+          <div>
+            <h2 style={{ margin: "0 0 4px" }}>Duty Notes, Standby &amp; Incident Log</h2>
+            <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+              Record standby/waiting duty, vehicle handover, cleaning, breakdowns, or road incidents during your shift.
+              Breakdowns and road incidents alert the Fleet Officer immediately.
+            </p>
+          </div>
+          {(logType === "breakdown" || logType === "road_incident") && (
+            <span className="badge badge-danger">
+              <AlertTriangle size={13} style={{ marginRight: 4 }} />
+              Alerts Fleet Officer
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={handleSaveShiftLog}>
+          <div className="form-grid-3" style={{ marginBottom: 12 }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sl-type">Activity / Incident Type</label>
+              <SelectMenu
+                id="sl-type"
+                value={logType}
+                onChange={setLogType}
+                options={SHIFT_LOG_OPTIONS}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sl-title">Short Title</label>
+              <input
+                id="sl-title"
+                required
+                value={logTitle}
+                onChange={(e) => setLogTitle(e.target.value)}
+              />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="sl-loc">Location</label>
+              <input
+                id="sl-loc"
+                value={logLocation}
+                onChange={(e) => setLogLocation(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="sl-notes">Details</label>
+            <input
+              id="sl-notes"
+              required
+              value={logNotes}
+              onChange={(e) => setLogNotes(e.target.value)}
+            />
+          </div>
+
+          <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <label
+                className="btn btn-secondary"
+                style={{ padding: "8px 12px", fontSize: "0.82rem", cursor: "pointer" }}
+              >
+                <Camera size={14} />
+                <span>{uploadingLogPhoto ? "Uploading photo..." : logPhotoKey ? "Replace photo" : "Attach photo"}</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleLogPhotoChange}
+                  disabled={uploadingLogPhoto}
+                  style={{ display: "none" }}
+                />
+              </label>
+              {logPhotoKey && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ padding: "8px 12px", fontSize: "0.82rem" }}
+                  onClick={() =>
+                    setPhotoPreview({
+                      url: `/api/v1/media/${logPhotoKey}`,
+                      title: "Attached shift photo",
+                    })
+                  }
+                >
+                  <Eye size={14} />
+                  <span>Preview photo</span>
+                </button>
+              )}
+            </div>
+
+            <button className="btn" type="submit" disabled={savingLog || uploadingLogPhoto}>
+              {savingLog ? "Saving..." : "Record shift log"}
+            </button>
+          </div>
+        </form>
+
+        {shiftLogs.length > 0 && (
+          <div className="table-wrap" style={{ marginTop: 14 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Summary &amp; Notes</th>
+                  <th>Photo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shiftLogs.map((item) => (
+                  <tr key={item.id}>
+                    <td className="num" style={{ whiteSpace: "nowrap", fontSize: "0.82rem" }}>
+                      {new Date(item.client_occurred_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </td>
+                    <td>
+                      <span
+                        className={
+                          item.severity === "urgent"
+                            ? "badge badge-danger"
+                            : item.severity === "warning"
+                              ? "badge badge-warn"
+                              : "badge badge-muted"
+                        }
+                      >
+                        {item.log_type.replaceAll("_", " ")}
+                      </span>
+                    </td>
+                    <td>
+                      <strong>{item.title}</strong>
+                      <div className="muted" style={{ fontSize: "0.8rem" }}>
+                        {item.location_name ? `${item.location_name} · ` : ""}
+                        {item.notes}
+                      </div>
+                    </td>
+                    <td>
+                      {item.photo_key ? (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ padding: "4px 9px", fontSize: "0.75rem" }}
+                          onClick={() =>
+                            setPhotoPreview({
+                              url: `/api/v1/media/${item.photo_key}`,
+                              title: item.title,
+                            })
+                          }
+                        >
+                          <Eye size={13} />
+                          <span>View</span>
+                        </button>
+                      ) : (
+                        <span className="muted">-</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <ReceiptModal
+        url={photoPreview?.url ?? null}
+        title={photoPreview?.title ?? "Photo"}
+        onClose={() => setPhotoPreview(null)}
+      />
+    </div>
   );
 }

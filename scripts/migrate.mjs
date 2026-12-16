@@ -71,6 +71,21 @@ async function runMigration() {
         AND dp.passport_photo_key IS NOT NULL;
     `);
 
+    // Allow alerts table to accept driver_incident alerts from shift incident/breakdown logs
+    await client.query(`
+      ALTER TABLE public.alerts
+      DROP CONSTRAINT IF EXISTS alerts_alert_type_check;
+    `);
+    await client.query(`
+      ALTER TABLE public.alerts
+      ADD CONSTRAINT alerts_alert_type_check
+      CHECK (alert_type IN (
+        'service_due', 'license_expiry', 'insurance_expiry',
+        'roadworthiness_expiry', 'unclosed_shift', 'checklist_problem',
+        'anomaly_raised', 'driver_incident'
+      ));
+    `);
+
     await client.query("COMMIT");
 
     const { rows } = await client.query(

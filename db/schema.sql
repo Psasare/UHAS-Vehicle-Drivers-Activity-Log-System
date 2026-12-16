@@ -227,6 +227,37 @@ CREATE TABLE IF NOT EXISTS trip_breadcrumbs (
 CREATE INDEX IF NOT EXISTS idx_breadcrumbs_trip_time ON trip_breadcrumbs(trip_id, recorded_at);
 CREATE INDEX IF NOT EXISTS idx_breadcrumbs_retention ON trip_breadcrumbs(recorded_at);
 
+CREATE TABLE IF NOT EXISTS driver_shift_logs (
+    id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    shift_id                UUID REFERENCES daily_shifts(id),
+    driver_id               UUID NOT NULL REFERENCES users(id),
+    vehicle_id              UUID REFERENCES vehicles(id),
+    department_id_snapshot  UUID NOT NULL REFERENCES departments(id),
+    log_type                VARCHAR(40) NOT NULL CHECK (log_type IN (
+                                'standby_waiting',
+                                'handover',
+                                'cleaning_prep',
+                                'official_duty',
+                                'breakdown',
+                                'road_incident',
+                                'other_activity'
+                            )),
+    severity                VARCHAR(16) NOT NULL DEFAULT 'info' CHECK (severity IN ('info', 'warning', 'urgent')),
+    title                   VARCHAR(160) NOT NULL,
+    notes                   TEXT NOT NULL,
+    location_name           VARCHAR(160),
+    latitude                DOUBLE PRECISION,
+    longitude               DOUBLE PRECISION,
+    photo_key               TEXT,
+    client_occurred_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    archived_at             TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_shift_logs_shift ON driver_shift_logs(shift_id, client_occurred_at DESC) WHERE archived_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_shift_logs_driver ON driver_shift_logs(driver_id, client_occurred_at DESC) WHERE archived_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_shift_logs_dept ON driver_shift_logs(department_id_snapshot, client_occurred_at DESC) WHERE archived_at IS NULL;
+
 -- Fuel and maintenance records
 
 CREATE TABLE IF NOT EXISTS fuel_entries (
@@ -360,7 +391,8 @@ CREATE TABLE IF NOT EXISTS alerts (
                             'roadworthiness_expiry',
                             'unclosed_shift',
                             'checklist_problem',
-                            'anomaly_raised'
+                            'anomaly_raised',
+                            'driver_incident'
                         )),
     title               VARCHAR(160) NOT NULL,
     message             TEXT NOT NULL,
