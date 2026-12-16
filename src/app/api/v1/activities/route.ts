@@ -19,6 +19,18 @@ export interface ShiftTripSummary {
   client_ended_at: string | null;
 }
 
+export interface ShiftLogSummary {
+  id: string;
+  shift_id: string | null;
+  log_type: string;
+  severity: string;
+  title: string;
+  notes: string;
+  location_name: string | null;
+  photo_key: string | null;
+  client_occurred_at: string;
+}
+
 export interface AdminShiftActivity {
   id: string;
   work_date: string;
@@ -39,6 +51,7 @@ export interface AdminShiftActivity {
   client_checked_in_at: string;
   client_checked_out_at: string | null;
   trips: ShiftTripSummary[];
+  logs: ShiftLogSummary[];
 }
 
 export async function GET(request: Request) {
@@ -92,7 +105,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const shiftsRes = await query<Omit<AdminShiftActivity, "trips">>(
+  const shiftsRes = await query<Omit<AdminShiftActivity, "trips" | "logs">>(
     `SELECT
        s.id,
        s.work_date::text,
@@ -124,39 +137,66 @@ export async function GET(request: Request) {
 
   const shiftIds = shiftsRes.rows.map((s) => s.id);
   const tripsByShift = new Map<string, ShiftTripSummary[]>();
+  const logsByShift = new Map<string, ShiftLogSummary[]>();
 
   if (shiftIds.length > 0) {
-    const tripsRes = await query<ShiftTripSummary>(
-      `SELECT
-         t.id,
-         t.shift_id,
-         t.purpose,
-         t.start_place_name,
-         t.end_place_name,
-         t.start_odometer_km::text,
-         t.end_odometer_km::text,
-         t.official_distance_km::text,
-         t.passengers_summary,
-         t.notes,
-         t.status,
-         t.client_started_at::text,
-         t.client_ended_at::text
-       FROM public.trips t
-       WHERE t.archived_at IS NULL
-         AND t.shift_id = ANY($1::uuid[])
-       ORDER BY t.client_started_at ASC`,
-      [shiftIds]
-    );
+    const [tripsRes, logsRes] = await Promise.all([
+      query<ShiftTripSummary>(
+        `SELECT
+           t.id,
+           t.shift_id,
+           t.purpose,
+           t.start_place_name,
+           t.end_place_name,
+           t.start_odometer_km::text,
+           t.end_odometer_km::text,
+           t.official_distance_km::text,
+           t.passengers_summary,
+           t.notes,
+           t.status,
+           t.client_started_at::text,
+           t.client_ended_at::text
+         FROM public.trips t
+         WHERE t.archived_at IS NULL
+           AND t.shift_id = ANY($1::uuid[])
+         ORDER BY t.client_started_at ASC`,
+        [shiftIds]
+      ),
+      query<ShiftLogSummary>(
+        `SELECT
+           l.id,
+           l.shift_id,
+           l.log_type,
+           l.severity,
+           l.title,
+           l.notes,
+           l.location_name,
+           l.photo_key,
+           l.client_occurred_at::text
+         FROM public.driver_shift_logs l
+         WHERE l.archived_at IS NULL
+           AND l.shift_id = ANY($1::uuid[])
+         ORDER BY l.client_occurred_at ASC`,
+        [shiftIds]
+      ),
+    ]);
     for (const trip of tripsRes.rows) {
       const list = tripsByShift.get(trip.shift_id) ?? [];
       list.push(trip);
       tripsByShift.set(trip.shift_id, list);
+    }
+    for (const log of logsRes.rows) {
+      if (!log.shift_id) continue;
+      const list = logsByShift.get(log.shift_id) ?? [];
+      list.push(log);
+      logsByShift.set(log.shift_id, list);
     }
   }
 
   const shifts: AdminShiftActivity[] = shiftsRes.rows.map((s) => ({
     ...s,
     trips: tripsByShift.get(s.id) ?? [],
+    logs: logsByShift.get(s.id) ?? [],
   }));
 
   return NextResponse.json({ shifts });

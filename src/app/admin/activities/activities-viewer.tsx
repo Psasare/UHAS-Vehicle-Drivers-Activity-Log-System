@@ -3,9 +3,10 @@
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, MapPin, RefreshCw, ShieldAlert } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, MapPin, RefreshCw, ShieldAlert } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { ReceiptModal } from "@/components/receipt-modal";
 import type { AdminShiftActivity } from "@/app/api/v1/activities/route";
 
 const CHECKLIST_LABELS: Record<string, string> = {
@@ -64,6 +65,7 @@ export function ActivitiesViewer({
   const [closeOdometer, setCloseOdometer] = useState("");
   const [closeReason, setCloseReason] = useState("");
   const [savingClose, setSavingClose] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState<{ url: string; title: string } | null>(null);
 
   function startForceClose(shift: AdminShiftActivity) {
     setError(null);
@@ -623,6 +625,82 @@ export function ActivitiesViewer({
                                   </div>
                                 )}
                               </div>
+
+                              <div>
+                                <div style={{ fontWeight: 700, fontSize: "0.84rem", marginBottom: 8 }}>
+                                  Shift Duty Notes &amp; Incidents ({shift.logs?.length ?? 0})
+                                </div>
+                                {!shift.logs || shift.logs.length === 0 ? (
+                                  <p className="muted" style={{ margin: 0, fontSize: "0.82rem" }}>
+                                    No duty notes, standby logs, or incidents recorded during this shift.
+                                  </p>
+                                ) : (
+                                  <div className="table-wrap">
+                                    <table>
+                                      <thead>
+                                        <tr>
+                                          <th>Time</th>
+                                          <th>Type</th>
+                                          <th>Summary &amp; Notes</th>
+                                          <th>Photo</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {shift.logs.map((logItem) => (
+                                          <tr key={logItem.id}>
+                                            <td className="num" style={{ whiteSpace: "nowrap", fontSize: "0.8rem" }}>
+                                              {new Date(logItem.client_occurred_at).toLocaleTimeString([], {
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                              })}
+                                            </td>
+                                            <td>
+                                              <span
+                                                className={
+                                                  logItem.severity === "urgent"
+                                                    ? "badge badge-danger"
+                                                    : logItem.severity === "warning"
+                                                      ? "badge badge-warn"
+                                                      : "badge badge-muted"
+                                                }
+                                              >
+                                                {logItem.log_type.replaceAll("_", " ")}
+                                              </span>
+                                            </td>
+                                            <td>
+                                              <strong>{logItem.title}</strong>
+                                              <div className="muted" style={{ fontSize: "0.78rem" }}>
+                                                {logItem.location_name ? `${logItem.location_name} · ` : ""}
+                                                {logItem.notes}
+                                              </div>
+                                            </td>
+                                            <td>
+                                              {logItem.photo_key ? (
+                                                <button
+                                                  type="button"
+                                                  className="btn btn-secondary"
+                                                  style={{ padding: "4px 8px", fontSize: "0.74rem" }}
+                                                  onClick={() =>
+                                                    setPhotoPreview({
+                                                      url: `/api/v1/media/${logItem.photo_key}`,
+                                                      title: `${shift.vehicle_registration} · ${logItem.title}`,
+                                                    })
+                                                  }
+                                                >
+                                                  <Eye size={13} />
+                                                  <span>View</span>
+                                                </button>
+                                              ) : (
+                                                <span className="muted">-</span>
+                                              )}
+                                            </td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </td>
                         </tr>
@@ -635,6 +713,12 @@ export function ActivitiesViewer({
           </table>
         </div>
       </div>
+
+      <ReceiptModal
+        url={photoPreview?.url ?? null}
+        title={photoPreview?.title ?? "Attachment"}
+        onClose={() => setPhotoPreview(null)}
+      />
     </div>
   );
 }

@@ -1,20 +1,19 @@
-import { auth } from "@/lib/auth/server";
+import { getCachedFleetUser } from "@/lib/auth/session-cache";
 import { ADMIN_MANAGER_ROLES } from "@/lib/auth/rbac";
-import { query, syncFleetUser } from "@/lib/db";
-import type { AdminShiftActivity, ShiftTripSummary } from "@/app/api/v1/activities/route";
+import { query } from "@/lib/db";
+import type { AdminShiftActivity, ShiftLogSummary, ShiftTripSummary } from "@/app/api/v1/activities/route";
 import { ActivitiesViewer } from "./activities-viewer";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminActivitiesPage() {
-  const { data: session } = await auth.getSession();
-  const user = await syncFleetUser(session!.user);
+  const user = (await getCachedFleetUser())!;
   const isDeptScoped = user.role === "department_head";
   const scopeParams = isDeptScoped ? [user.department_id ?? "00000000-0000-0000-0000-000000000000"] : [];
   const scopeSql = isDeptScoped ? "AND s.department_id_snapshot = $1" : "";
 
   const [shiftsRes, deptsRes] = await Promise.all([
-    query<Omit<AdminShiftActivity, "trips">>(
+    query<Omit<AdminShiftActivity, "trips" | "logs">>(
       `SELECT
          s.id,
          s.work_date::text,
@@ -50,39 +49,66 @@ export default async function AdminActivitiesPage() {
 
   const shiftIds = shiftsRes.rows.map((s) => s.id);
   const tripsByShift = new Map<string, ShiftTripSummary[]>();
+  const logsByShift = new Map<string, ShiftLogSummary[]>();
 
   if (shiftIds.length > 0) {
-    const tripsRes = await query<ShiftTripSummary>(
-      `SELECT
-         t.id,
-         t.shift_id,
-         t.purpose,
-         t.start_place_name,
-         t.end_place_name,
-         t.start_odometer_km::text,
-         t.end_odometer_km::text,
-         t.official_distance_km::text,
-         t.passengers_summary,
-         t.notes,
-         t.status,
-         t.client_started_at::text,
-         t.client_ended_at::text
-       FROM public.trips t
-       WHERE t.archived_at IS NULL
-         AND t.shift_id = ANY($1::uuid[])
-       ORDER BY t.client_started_at ASC`,
-      [shiftIds]
-    );
+    const [tripsRes, logsRes] = await Promise.all([
+      query<ShiftTripSummary>(
+        `SELECT
+           t.id,
+           t.shift_id,
+           t.purpose,
+           t.start_place_name,
+           t.end_place_name,
+           t.start_odometer_km::text,
+           t.end_odometer_km::text,
+           t.official_distance_km::text,
+           t.passengers_summary,
+           t.notes,
+           t.status,
+           t.client_started_at::text,
+           t.client_ended_at::text
+         FROM public.trips t
+         WHERE t.archived_at IS NULL
+           AND t.shift_id = ANY($1::uuid[])
+         ORDER BY t.client_started_at ASC`,
+        [shiftIds]
+      ),
+      query<ShiftLogSummary>(
+        `SELECT
+           l.id,
+           l.shift_id,
+           l.log_type,
+           l.severity,
+           l.title,
+           l.notes,
+           l.location_name,
+           l.photo_key,
+           l.client_occurred_at::text
+         FROM public.driver_shift_logs l
+         WHERE l.archived_at IS NULL
+           AND l.shift_id = ANY($1::uuid[])
+         ORDER BY l.client_occurred_at ASC`,
+        [shiftIds]
+      ),
+    ]);
     for (const trip of tripsRes.rows) {
       const list = tripsByShift.get(trip.shift_id) ?? [];
       list.push(trip);
       tripsByShift.set(trip.shift_id, list);
+    }
+    for (const log of logsRes.rows) {
+      if (!log.shift_id) continue;
+      const list = logsByShift.get(log.shift_id) ?? [];
+      list.push(log);
+      logsByShift.set(log.shift_id, list);
     }
   }
 
   const initialShifts: AdminShiftActivity[] = shiftsRes.rows.map((s) => ({
     ...s,
     trips: tripsByShift.get(s.id) ?? [],
+    logs: logsByShift.get(s.id) ?? [],
   }));
 
   return (

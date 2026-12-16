@@ -87,41 +87,25 @@ export default async function DashboardPage() {
             </div>
 
             <div className="row">
-              {fleetUser.role === "driver" ? (
-                <>
-                  <Link className="btn btn-hero-gold" href="/driver">
-                    Open daily activity log
-                  </Link>
-                  <Link className="btn btn-hero-ghost" href="/driver/expenses">
-                    Log vehicle expense
-                  </Link>
-                  <Link className="btn btn-hero-ghost" href="/driver/fuel">
-                    Log fuel
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link className="btn btn-hero-gold" href="/admin">
-                    Open Fleet Admin
-                  </Link>
-                  {(fleetUser.role === "supervisory_admin" ||
-                    fleetUser.role === "it_admin" ||
-                    fleetUser.role === "fleet_officer") && (
-                    <Link className="btn btn-hero-ghost" href="/admin/users">
-                      Assign accounts
-                    </Link>
-                  )}
-                  <Link className="btn btn-hero-ghost" href="/admin/activities">
-                    Daily activities
-                  </Link>
-                  <Link className="btn btn-hero-ghost" href="/admin/tracking">
-                    Map tracking
-                  </Link>
-                  <Link className="btn btn-hero-ghost" href="/admin/reports">
-                    View reports
-                  </Link>
-                </>
+              <Link className="btn btn-hero-gold" href="/admin">
+                Open Fleet Admin
+              </Link>
+              {(fleetUser.role === "supervisory_admin" ||
+                fleetUser.role === "it_admin" ||
+                fleetUser.role === "fleet_officer") && (
+                <Link className="btn btn-hero-ghost" href="/admin/users">
+                  Assign accounts
+                </Link>
               )}
+              <Link className="btn btn-hero-ghost" href="/admin/activities">
+                Daily activities
+              </Link>
+              <Link className="btn btn-hero-ghost" href="/admin/tracking">
+                Map tracking
+              </Link>
+              <Link className="btn btn-hero-ghost" href="/admin/reports">
+                View reports
+              </Link>
             </div>
           </div>
         </section>
@@ -147,33 +131,27 @@ export default async function DashboardPage() {
             <div className="muted">Fuel entries</div>
             <div className="stat-value">{counts.fuel_entries}</div>
           </div>
-          {fleetUser.role !== "driver" && (
-            <>
-              <div className="card">
-                <div className="muted">Pending approvals</div>
-                <div className="stat-value">{counts.pending_approvals}</div>
-              </div>
-              <div className="card">
-                <div className="muted">Open anomalies</div>
-                <div className="stat-value">{counts.open_anomalies}</div>
-              </div>
-              <div className="card">
-                <div className="muted">Unread alerts</div>
-                <div className="stat-value">{counts.unread_alerts}</div>
-              </div>
-            </>
-          )}
+          <div className="card">
+            <div className="muted">Pending approvals</div>
+            <div className="stat-value">{counts.pending_approvals}</div>
+          </div>
+          <div className="card">
+            <div className="muted">Open anomalies</div>
+            <div className="stat-value">{counts.open_anomalies}</div>
+          </div>
+          <div className="card">
+            <div className="muted">Unread alerts</div>
+            <div className="stat-value">{counts.unread_alerts}</div>
+          </div>
         </section>
 
         <section className="feature-band" style={{ marginTop: 18 }}>
           <div className="card" style={{ marginBottom: 0 }}>
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
               <h2 style={{ margin: 0 }}>Campus &amp; duty points ({locationsRes.rows.length})</h2>
-              {fleetUser.role !== "driver" && (
-                <Link className="btn btn-secondary" style={{ padding: "5px 10px", fontSize: "0.8rem" }} href="/admin/locations">
-                  Manage on map
-                </Link>
-              )}
+              <Link className="btn btn-secondary" style={{ padding: "5px 10px", fontSize: "0.8rem" }} href="/admin/locations">
+                Manage on map
+              </Link>
             </div>
             {locationsRes.rows.length === 0 ? (
               <p className="muted" style={{ marginBottom: 0 }}>
@@ -209,11 +187,9 @@ export default async function DashboardPage() {
           <div className="card" style={{ marginBottom: 0 }}>
             <div className="row" style={{ justifyContent: "space-between", marginBottom: 10 }}>
               <h2 style={{ margin: 0 }}>Departments and units ({departmentsRes.rows.length})</h2>
-              {fleetUser.role !== "driver" && (
-                <Link className="btn btn-secondary" style={{ padding: "5px 10px", fontSize: "0.8rem" }} href="/admin/departments">
-                  Manage units
-                </Link>
-              )}
+              <Link className="btn btn-secondary" style={{ padding: "5px 10px", fontSize: "0.8rem" }} href="/admin/departments">
+                Manage units
+              </Link>
             </div>
             {departmentsRes.rows.length === 0 ? (
               <p className="muted" style={{ marginBottom: 0 }}>

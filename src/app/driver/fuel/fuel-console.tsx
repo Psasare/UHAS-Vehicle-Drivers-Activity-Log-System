@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { compressImageFile } from "@/lib/offline/image-compress";
 import { enqueueOfflineMutation } from "@/lib/offline/sync-client";
 import { SelectMenu } from "@/components/ui/select-menu";
+import { ReceiptModal } from "@/components/receipt-modal";
 
 interface VehicleOption {
   id: string;
@@ -68,6 +70,7 @@ export function FuelConsole() {
   const [receiptNo, setReceiptNo] = useState("");
   const [odometerKm, setOdometerKm] = useState("");
   const [receiptPhotoKey, setReceiptPhotoKey] = useState<string | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<{ url: string; title: string } | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editQty, setEditQty] = useState("");
@@ -471,14 +474,20 @@ export function FuelConsole() {
                         {entry.fuel_station} &middot; {entry.odometer_km} km
                       </div>
                       {entry.receipt_photo_key && (
-                        <a
-                          href={`/api/v1/media/${entry.receipt_photo_key}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          style={{ fontSize: "0.78rem" }}
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ padding: "4px 8px", fontSize: "0.74rem", marginTop: 6 }}
+                          onClick={() =>
+                            setReceiptPreview({
+                              url: `/api/v1/media/${entry.receipt_photo_key}`,
+                              title: `Fuel receipt · ${entry.vehicle_registration} (${entry.fuel_station})`,
+                            })
+                          }
                         >
-                          View receipt
-                        </a>
+                          <Eye size={13} />
+                          <span>View receipt</span>
+                        </button>
                       )}
                     </td>
                     <td>
@@ -559,6 +568,12 @@ export function FuelConsole() {
           </div>
         )}
       </div>
+
+      <ReceiptModal
+        url={receiptPreview?.url ?? null}
+        title={receiptPreview?.title ?? "Receipt"}
+        onClose={() => setReceiptPreview(null)}
+      />
     </>
   );
 }
