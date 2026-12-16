@@ -190,12 +190,12 @@ export function SignInPortal() {
 
       let destination = "/driver";
       if (activePortal.id === "it_admin") {
-        destination = "/admin/users";
+        destination = "/admin";
       } else if (activePortal.id === "oversight") {
         destination =
           userRole === "fleet_officer" || userRole === "it_admin" || userRole === "supervisory_admin"
-            ? "/admin/vehicles"
-            : "/admin/reports";
+            ? "/admin"
+            : "/dashboard";
       }
 
       window.location.assign(destination);

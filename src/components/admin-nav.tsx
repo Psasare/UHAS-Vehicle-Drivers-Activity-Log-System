@@ -12,10 +12,12 @@ import {
   Car,
   FileSearch,
   Fuel,
+  Home,
   LayoutDashboard,
   MapPin,
   Navigation,
   UserCheck,
+  UserCircle,
   Users,
   Wrench,
 } from "lucide-react";
@@ -46,11 +48,13 @@ export function AdminNav({
   canManageUsers = false,
   badges = {},
   userName,
+  workspaceTitle = "Fleet Administration",
 }: {
   canAudit: boolean;
   canManageUsers?: boolean;
   badges?: AdminNavBadges;
   userName?: string;
+  workspaceTitle?: string;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -64,7 +68,8 @@ export function AdminNav({
     {
       title: "Operations",
       items: [
-        { href: "/admin", label: "Overview", icon: <LayoutDashboard size={16} />, exact: true },
+        { href: "/dashboard", label: "Dashboard", icon: <Home size={16} />, exact: true },
+        { href: "/admin", label: "Fleet Overview", icon: <LayoutDashboard size={16} />, exact: true },
         {
           href: "/admin/activities",
           label: "Daily Activities",
@@ -115,6 +120,10 @@ export function AdminNav({
         ...(canAudit ? [{ href: "/admin/audit-logs", label: "Audit Logs", icon: <FileSearch size={16} /> }] : []),
       ],
     },
+    {
+      title: "Account",
+      items: [{ href: "/profile", label: "My Profile", icon: <UserCircle size={16} />, exact: true }],
+    },
   ];
 
   const allItems = groups.flatMap((g) => g.items);
@@ -137,9 +146,9 @@ export function AdminNav({
 
   return (
     <>
-      <aside className="admin-sidebar" aria-label="Fleet administration navigation">
+      <aside className="admin-sidebar" aria-label="Fleet navigation">
         <div className="admin-sidebar-head">
-          <div className="admin-sidebar-title">Fleet Administration</div>
+          <div className="admin-sidebar-title">{workspaceTitle}</div>
           {userName && <div className="admin-sidebar-sub">{userName}</div>}
         </div>
 
