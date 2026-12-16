@@ -76,7 +76,6 @@ export function VehiclesManager({
   const [assignedDriverId, setAssignedDriverId] = useState("");
   const [assignedDeptId, setAssignedDeptId] = useState("");
   const [nextServiceDate, setNextServiceDate] = useState("");
-  const [nextServiceKm, setNextServiceKm] = useState("");
   const [insuranceExpiry, setInsuranceExpiry] = useState("");
   const [roadworthinessExpiry, setRoadworthinessExpiry] = useState("");
   const [search, setSearch] = useState("");
@@ -93,7 +92,6 @@ export function VehiclesManager({
   const [editDriverId, setEditDriverId] = useState("");
   const [editDeptId, setEditDeptId] = useState("");
   const [editServiceDate, setEditServiceDate] = useState("");
-  const [editServiceKm, setEditServiceKm] = useState("");
   const [editInsuranceExpiry, setEditInsuranceExpiry] = useState("");
   const [editRoadworthinessExpiry, setEditRoadworthinessExpiry] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -131,7 +129,6 @@ export function VehiclesManager({
           assigned_driver_id: assignedDriverId || null,
           assigned_department_id: assignedDeptId || null,
           next_service_due_date: nextServiceDate || null,
-          next_service_due_km: nextServiceKm ? Number(nextServiceKm) : null,
           insurance_expiry_date: insuranceExpiry || null,
           roadworthiness_expiry_date: roadworthinessExpiry || null,
         }),
@@ -146,7 +143,6 @@ export function VehiclesManager({
       setMake("");
       setModel("");
       setNextServiceDate("");
-      setNextServiceKm("");
       setInsuranceExpiry("");
       setRoadworthinessExpiry("");
       setNotice("Vehicle registered.");
@@ -170,7 +166,6 @@ export function VehiclesManager({
     setEditDriverId(v.assigned_driver_id || "");
     setEditDeptId(v.assigned_department_id || "");
     setEditServiceDate(v.next_service_due_date ? v.next_service_due_date.slice(0, 10) : "");
-    setEditServiceKm(v.next_service_due_km || "");
     setEditInsuranceExpiry(v.insurance_expiry_date ? v.insurance_expiry_date.slice(0, 10) : "");
     setEditRoadworthinessExpiry(v.roadworthiness_expiry_date ? v.roadworthiness_expiry_date.slice(0, 10) : "");
   }
@@ -196,7 +191,6 @@ export function VehiclesManager({
           assigned_driver_id: editDriverId || null,
           assigned_department_id: editDeptId || null,
           next_service_due_date: editServiceDate || null,
-          next_service_due_km: editServiceKm ? Number(editServiceKm) : null,
           insurance_expiry_date: editInsuranceExpiry || null,
           roadworthiness_expiry_date: editRoadworthinessExpiry || null,
         }),
@@ -365,16 +359,6 @@ export function VehiclesManager({
                     value={nextServiceDate}
                     onChange={setNextServiceDate}
                     placeholder="Select service date"
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="v-service-km">Next Service Due (km)</label>
-                  <input
-                    id="v-service-km"
-                    type="number"
-                    step="0.1"
-                    value={nextServiceKm}
-                    onChange={(e) => setNextServiceKm(e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -697,16 +681,6 @@ export function VehiclesManager({
                                           value={editServiceDate}
                                           onChange={setEditServiceDate}
                                           placeholder="Select service date"
-                                        />
-                                      </div>
-                                      <div className="field" style={{ marginBottom: 0 }}>
-                                        <label htmlFor={`ev-svckm-${v.id}`}>Next Service Due (km)</label>
-                                        <input
-                                          id={`ev-svckm-${v.id}`}
-                                          type="number"
-                                          step="0.1"
-                                          value={editServiceKm}
-                                          onChange={(e) => setEditServiceKm(e.target.value)}
                                         />
                                       </div>
                                       <div className="field" style={{ marginBottom: 0 }}>

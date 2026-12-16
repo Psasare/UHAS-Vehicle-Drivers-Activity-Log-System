@@ -65,7 +65,6 @@ export function MaintenanceManager({
   const [cost, setCost] = useState("0");
   const [odometerKm, setOdometerKm] = useState("");
   const [nextServiceDate, setNextServiceDate] = useState("");
-  const [nextServiceKm, setNextServiceKm] = useState("");
 
   async function refreshEntries() {
     const res = await fetch("/api/v1/maintenance");
@@ -93,7 +92,6 @@ export function MaintenanceManager({
           cost: Number(cost),
           odometer_km: odometerKm ? Number(odometerKm) : null,
           next_service_due_date_set: nextServiceDate || null,
-          next_service_due_km_set: nextServiceKm ? Number(nextServiceKm) : null,
           auto_approve: true,
         }),
       });
@@ -107,7 +105,6 @@ export function MaintenanceManager({
       setWorkshopName("");
       setCost("0");
       setNextServiceDate("");
-      setNextServiceKm("");
       await refreshEntries();
     } finally {
       setSaving(false);
@@ -256,10 +253,6 @@ export function MaintenanceManager({
                     onChange={setNextServiceDate}
                     placeholder="Select service date"
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor="m-next-km">Next Service Due (km)</label>
-                  <input id="m-next-km" type="number" step="0.1" value={nextServiceKm} onChange={(e) => setNextServiceKm(e.target.value)} />
                 </div>
               </div>
               <div className="field">
